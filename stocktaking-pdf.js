@@ -20,6 +20,27 @@
  el("pdfOcr").onclick=async()=>{if(busy||!doc)return;busy=true;let worker;try{if(!window.Tesseract)throw Error("OCR 函式庫未載入");status("下載日文辨識模型並執行本機 OCR…");worker=await Tesseract.createWorker("jpn+eng",1,{logger:m=>{if(m.status==="recognizing text")status("OCR "+Math.round(m.progress*100)+"%");}});const r=await worker.recognize(canvas);el("pdfExtract").value+="\n=== OCR Page "+pageNo+" / confidence "+Math.round(r.data.confidence)+"% ===\n"+r.data.text;status("OCR 完成，辨識文字僅供人工核對，不會自動登錄。");}catch(e){status(e.message);}finally{if(worker)await worker.terminate();busy=false;}};
  el("pdfRefresh").onclick=()=>{if(mappedScope!==scope())clearMarks();showMarks();status("選擇部品後，在空白實數欄中心點一下。每筆需人工確認位置。");};
  canvas.onclick=e=>{try{if(busy||!doc||!viewport||!results.length)throw Error("先載入 PDF 並完成帳面比對");if(mappedScope!==scope()){clearMarks();mappedScope=scope();}const i=Number(el("pdfRow").value);if(!results[i])throw Error("請選擇部品");const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;const [px,py]=viewport.convertToPdfPoint(x,y);for(const [j,m] of marks)if(j!==i&&m.page===pageNo&&Math.hypot(m.x-px,m.y-py)<12)throw Error("定位與其他部品重疊");reviewReset();marks.set(i,{page:pageNo,x:px,y:py,rotation:viewport.rotation,identity:identity(results[i])});showMarks();status("已定位 "+results[i].p.account+"；請確認點位在空白數量欄內。");}catch(e){status(e.message);}};
+
+ function candidates(text){
+  const out=[];let page=1;
+  for(const raw of String(text).split(/\r?\n/)){
+   const header=raw.match(/^=== (?:OCR )?Page (\d+)/i);if(header){page=Number(header[1]);continue;}
+   const line=raw.normalize("NFKC").trim();if(!line)continue;
+   const m=line.match(/(?:^|\s)([A-Z][A-Z0-9-]{1,9}\d{3,}[A-Z0-9-]*)(?=\s|$)/i);
+   if(!m)continue;
+   const tail=line.slice(m.index+m[0].length).trim();out.push([page,m[1].toUpperCase(),tail,"","","未確認",raw]);
+  }
+  return out;
+ }
+ el("pdfToExcel").onclick=()=>{try{
+  const X=workbookLib(),raw=el("pdfExtract").value,rows=candidates(raw);
+  const wb=X.utils.book_new();
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["頁","在庫口座","名称","Drawing No.","棚卸実数","核對狀態","OCR 原文"],...rows]),"OCR review");
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["在庫口座","名称","Drawing No.","棚卸実数","記事","核對狀態"],...rows.map(r=>[r[1],r[2],"","","","未確認"])]),"Japan");
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["原始辨識文字"],...raw.split(/\r?\n/).map(x=>[x])]),"Raw OCR");
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["使用方式"],["1. OCR review 僅為候選，可能有漏列、重複、錯字。"],["2. 對照原 PDF 逐筆修正 Japan 工作表，補齊漏列。"],["3. 本次空白表的棚卸実数保持空白；前次表實數須人工確認。"],["4. 不得將 OCR 數量視為本次現場實數。"],["5. 完成核對後，將 Japan 各列核對狀態改為確認済，再匯入。"]]),"Instructions");
+  X.writeFile(wb,"IMR710-review-draft.xlsx");status("已輸出 "+rows.length+" 筆候選；請逐列核對、補齊漏列及修正文字，再匯入 Japan 工作表。");
+ }catch(e){status(e.message);}};
  el("pdfClear").onclick=clearMarks;
  el("pdfFill").onclick=async()=>{if(busy)return;busy=true;try{
  if(!bytes||!window.PDFLib||!results.length||mappedScope!==scope()||marks.size!==results.length)throw Error("請先完成所有 PDF 實數欄定位");
