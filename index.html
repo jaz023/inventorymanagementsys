@@ -25,6 +25,7 @@
     <button type="button" onclick="showPage('stock-out')">出庫スキャン</button>
     <button type="button" onclick="showPage('search-page')">備品検索</button>
     <button type="button" onclick="showPage('history-page')">操作履歴</button>
+    <button type="button" onclick="location.href='stocktaking.html'">棚卸管理</button>
     <button type="button" onclick="showPage('tool-page')">工具管理</button>
   </nav>
 
@@ -54,7 +55,7 @@
   <section id="history-page" class="page">
     <div class="page-heading">
       <div><span class="eyebrow">AUDIT TRAIL</span><h2>入出庫履歴検索</h2></div>
-      <button type="button" class="secondary-btn" onclick="exportHistoryCsv()">CSV エクスポート</button>
+      <div><button type="button" class="secondary-btn" onclick="exportHistoryCsv()">検索結果・操作履歴 CSV</button> <button type="button" class="secondary-btn" onclick="exportAllTransactions_()">全操作履歴 CSV</button> <button type="button" class="secondary-btn" onclick="exportTransactionsXlsx_(false)">検索結果 XLSX</button> <button type="button" class="secondary-btn" onclick="exportTransactionsXlsx_(true)">全操作履歴 XLSX</button></div>
     </div>
     <div class="filter-panel">
       <label>キーワード<input id="historyKeyword" type="search" placeholder="部品名 / Drawing No. / Serial No. / 担当者"></label>
@@ -414,6 +415,7 @@
 
   </div>
 
-<script src="script.js?v=20260819-rental-open-only"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="script.js?v=20261209-stocktaking-v2"></script>
 </body>
 </html>
