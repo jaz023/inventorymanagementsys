@@ -7,7 +7,7 @@ const matrix=d=>[d.headers,...d.rows.map(r=>d.headers.map(h=>r[h]??""))];
 function fromMatrix(rows){return parseCSV(rows.map(r=>r.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\n"));}
 function workbookLib(){if(!window.XLSX)throw Error("Excel library unavailable; use CSV or RC4 local tool");return window.XLSX;}
 async function loadWorkbook(f,id){
- const X=workbookLib(),wb=X.read(await f.arrayBuffer(),{type:"array",cellDates:false});
+ const X=workbookLib(),wb=X.read(await f.arrayBuffer(),{type:"array",cellDates:false,cellStyles:true});
  const wanted=$("sheet").value.trim();
  const sn=id==="stock"&&wb.SheetNames.includes("stock")?"stock":wanted&&wb.SheetNames.includes(wanted)?wanted:wb.SheetNames.length===1?wb.SheetNames[0]:null;
  if(!sn)throw Error("請指定工作表："+wb.SheetNames.join(", "));
@@ -60,9 +60,10 @@ $("xlsxFill").onclick=()=>{try{
  if(sourceRows.length!==results.length)throw Error("原表列數不符");
  const qc=h.findIndex(v=>key(v)===key("棚卸実数")),nc=h.findIndex(v=>key(v)===key("記事"));
  if(qc<0)throw Error("原表缺少棚卸実数欄");
- const ws=wb.Sheets[sn];for(let i=0;i<results.length;i++){const r=results[i];const addr=X.utils.encode_cell({r:sourceRows[i],c:qc+colOffset});if(ws[addr]?.f)throw Error("實數欄含公式，不覆蓋");if(nc>=0&&ws[X.utils.encode_cell({r:sourceRows[i],c:nc+colOffset})]?.f)throw Error("記事欄含公式，不覆蓋");}
+ const ws=wb.Sheets[sn];const range=X.utils.decode_range(ws["!ref"]||"A1");for(let i=0;i<results.length;i++){const r=results[i];const addr=X.utils.encode_cell({r:sourceRows[i],c:qc+colOffset});if(ws[addr]?.f)throw Error("實數欄含公式，不覆蓋");if(nc>=0&&ws[X.utils.encode_cell({r:sourceRows[i],c:nc+colOffset})]?.f)throw Error("記事欄含公式，不覆蓋");}
  for(let i=0;i<results.length;i++){const r=results[i],a=X.utils.encode_cell({r:sourceRows[i],c:qc+colOffset});ws[a]={...ws[a],t:"n",v:Number(r.actual)};delete ws[a].w;if(nc>=0){const b=X.utils.encode_cell({r:sourceRows[i],c:nc+colOffset});ws[b]={...ws[b],t:"s",v:r.note||r.p.note||""};delete ws[b].w;}}
- X.writeFile(wb,"IMR710-confirmed-copy.xlsx");
+ for(const row of sourceRows){range.e.r=Math.max(range.e.r,row);range.e.c=Math.max(range.e.c,qc+colOffset,nc<0?0:nc+colOffset);}
+ ws["!ref"]=X.utils.encode_range(range);X.writeFile(wb,"IMR710-confirmed-copy.xlsx",{cellStyles:true});
  }catch(e){alert(e.message);}};
 $("print").onclick=()=>window.print();
 for(const id of ["jp","prev","stock","logs","from","to","complete","sheet","transcription"]){$(id).addEventListener("change",()=>{invalidate();if(["jp","sheet","transcription","stock"].includes(id))delete live.stock;if(["from","to","logs"].includes(id)){delete live.logs;$("complete").checked=false;} });}
