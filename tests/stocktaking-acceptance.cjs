@@ -22,5 +22,20 @@ function book(name,rows,offset="A1"){const w=X.utils.book_new(),s=X.utils.aoa_to
  const [d]=await Promise.all([p.waitForEvent("download"),p.locator("#xlsxFill").click()]);const f=path.join(tmp,"filled.xlsx");await d.saveAs(f);const w=X.readFile(f);assert.equal(w.Sheets.Sheet1.F4.v,8);assert.equal(w.Sheets.Sheet1.F5.v,0);assert.equal(w.Sheets.Sheet1.E4.v,"0001");
  const [report]=await Promise.all([p.waitForEvent("download"),p.locator("#xlsxReport").click()]);const rf=path.join(tmp,"report.xlsx");await report.saveAs(rf);assert.equal(X.readFile(rf).SheetNames.length,5);
  await p.locator("#to").fill("2026-12-08T23:59");assert.equal(await p.locator("#results tr").count(),0);
+
+ // Exercise production history export code in an isolated page without invoking production initialization.
+ await p.goto(url+"/stocktaking.html");
+ const mainSource=fs.readFileSync(path.join(root,"script.js"),"utf8");
+ const start=mainSource.indexOf("function historyExportRows_"),end=mainSource.indexOf("function initSignaturePad_",start);
+ assert(start>=0&&end>start);
+ const sample={timeText:"2026/12/09 10:00",type:"出庫",productName:"Test",code:"00001",serialNo:"00002",qty:1,stockBefore:3,stockAfter:2,reason:"=1+1",operator:"TEST"};
+ await p.evaluate(({src,sample})=>{window.lastHistoryRows=[sample];window.fetchStockHistory_=async()=>[sample];window.confirm=()=>true;window.eval(src);},{src:mainSource.slice(start,end),sample});
+ for(const all of [false,true]){
+ const [dl]=await Promise.all([p.waitForEvent("download"),p.evaluate(all=>window.exportTransactionsXlsx_(all),all)]);
+ const out=path.join(tmp,"history-"+all+".xlsx");await dl.saveAs(out);const ws=X.readFile(out).Sheets.Transactions;
+ assert.equal(ws.D2.v,"00001");assert.equal(ws.E2.v,"00002");assert.equal(ws.F2.v,1);assert.equal(ws.I2.v,"=1+1");assert.equal(ws.I2.f,undefined);
+ }
+ const [csv]=await Promise.all([p.waitForEvent("download"),p.evaluate(()=>window.exportHistoryCsv())]);const cf=path.join(tmp,"history.csv");await csv.saveAs(cf);assert.match(fs.readFileSync(cf,"utf8"),/inventory|日時/);assert.match(fs.readFileSync(cf,"utf8"),/"'=1\+1"/);
+ console.log("PASS: real transaction XLSX and CSV exports, identifiers, numeric counts, formula injection defense.");
  assert.deepEqual(errors,[]);console.log("PASS: real XLSX import, reconciliation, count confirmation, offset original-sheet export, report and stale-source reset.");
  }finally{if(b)await b.close();server.close();fs.rmSync(tmp,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
