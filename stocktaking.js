@@ -23,7 +23,7 @@ function match(p,list){
  const aa=a?list.filter(r=>key(r.account)===a):[],dd=d?list.filter(r=>norm(r.drawing)===d):[];
  if(aa.length>1||dd.length>1)return {error:"重複識別"};
  if(aa.length&&dd.length&&aa[0]!==dd[0])return {error:"識別衝突"};
- if(a&&d&&(!aa.length||!dd.length))return {error:"識別欄位不一致"};
+ if(a&&d&&((aa.length&&!dd.length&&aa[0].drawing)||(dd.length&&!aa.length&&dd[0].account)))return {error:"識別欄位不一致"};
  return {item:aa[0]||dd[0],error:aa.length||dd.length?"":a||d?"未登錄":"識別空白"};
 }
 function date(v){let s=String(v??"").trim().replace(/\//g,"-").replace(" ","T");if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(s))s+="+08:00";else if(!/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(s))return NaN;return Date.parse(s);}
@@ -79,12 +79,13 @@ function download(name,rows){const csv="\uFEFF"+rows.map(r=>r.map(v=>{let s=Stri
 function file(name,data,type){const u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 async function read(id){const f=$(id).files[0];if(!f)throw Error("請選擇 "+id);return parseCSV(await f.text());}
 $("run").onclick=async()=>{try{
+ original=null;
  const [j,p,s,l]=await Promise.all(["jp","prev","stock","logs"].map(read));
  for(const [d,label] of [[j,"日本"],[p,"前次"],[s,"Stock"]]){if(!has(d,"account")&&!has(d,"drawing"))throw Error(label+" 缺少識別欄位");requireCols(d,["name"],label);}
  requireCols(p,["qty"],"前次");requireCols(s,["qty"],"Stock");requireCols(l,["time","type","amount","before","after"],"操作履歴");if(!has(l,"serial")&&!has(l,"drawing"))throw Error("履歴缺少識別欄位");
  const from=date($("from").value),to=date($("to").value);if(!Number.isFinite(from)||!Number.isFinite(to)||from>=to)throw Error("請設定正確基準時間");
- results=reconcile(parts(j),parts(p),parts(s),l,from,to,$("complete").checked);
- meta={from:$("from").value,to:$("to").value,complete:$("complete").checked,sources:["jp","prev","stock","logs"].map(id=>$(id).files[0].name)};
+ results=reconcile(parts(j),parts(p),parts(s),l,from,to,$("complete").checked && !live.stock);
+ meta={from:$("from").value,to:$("to").value,complete:$("complete").checked,sources:["jp","prev","stock","logs"].map(id=>$(id).files[0]?.name||"live/manual")};
  $("status").textContent="比對完成。帳面一致不等於實物確認。";render();
  }catch(e){results=[];meta={};render();$("status").textContent=e.message;}};
 $("filter").onchange=render;
@@ -96,4 +97,4 @@ $("diff").onclick=()=>download("stocktaking-differences.csv",exportRows(results.
 $("report").onclick=()=>{if(!results.length||results.some(r=>!r.verified)){alert("尚有實物未確認，不可輸出正式實數");return;}download("IMR710-confirmed.csv",[["在庫口座","名称","棚卸実数","単位","記事"],...results.map(r=>[r.p.account,r.p.name,r.actual,"PC",r.note])]);};
 $("template").onclick=()=>download("IMR710-template.csv",[["在庫口座","名称","Drawing No.","棚番","棚卸実数","記事"]]);
 $("save").onclick=()=>file("stocktaking-session.json",JSON.stringify({version:1,meta,results},null,2),"application/json");
-$("restore").onchange=async()=>{try{const x=JSON.parse(await $("restore").files[0].text());if(x.version!==1||!Array.isArray(x.results)||x.results.some(r=>!r.p||!Array.isArray(r.flags)))throw Error("無效案件");results=x.results.map(r=>({...r,verified:false,operator:"",confirmedAt:""}));meta=x.meta||{};$("status").textContent="已載入案件；實物確認需重新確認。";render();}catch(e){alert(e.message);}};
+$("restore").onchange=async()=>{try{const x=JSON.parse(await $("restore").files[0].text());if(x.version!==1||!Array.isArray(x.results)||x.results.some(r=>!r.p||!Array.isArray(r.flags)))throw Error("無效案件");original=null;results=x.results.map(r=>({...r,verified:false,operator:"",confirmedAt:""}));meta=x.meta||{};$("status").textContent="已載入案件；實物確認需重新確認。";render();}catch(e){alert(e.message);}};
