@@ -144,6 +144,15 @@ function book(name,rows,offset="A1"){const w=X.utils.book_new(),s=X.utils.aoa_to
  await legacy.evaluate(async()=>{currentOut={code:"0001",drawing:"0001",sid:"S1",nameJP:"TEST PART",serialManaged:"NO"};document.getElementById("operatorOut").value="Jason";document.getElementById("stockOutQty").value="1";await submitStockOut();});
  const transactions=calls.filter(c=>c.method==="POST");assert.deepEqual(transactions.map(c=>[c.action,c.quantity,c.code,c.serial]),[["stockIn","2","0001","S1"],["stockOut","1","0001","S1"]]);
  await legacy.evaluate(async()=>{currentOut={code:"0001",sid:"S1",serialManaged:"NO"};document.getElementById("stockOutQty").value="0";await submitStockOut();});assert.equal(calls.filter(c=>c.method==="POST").length,2);
+
+ // Exercise signature capture and rental state transitions in demo mode.
+ await legacy.evaluate(()=>{setActivePage("tool-page");currentRentalTool={toolId:"T1",toolName:"TEST TOOL",status:"在庫"};document.getElementById("toolBorrower").value="TEST";document.getElementById("rentalOperator").value="Jason";document.getElementById("expectedReturnDate").value="2026-12-31";updateRentalMode_("在庫");});
+ await legacy.evaluate(async()=>{await borrowToolAction();});assert.equal(await legacy.evaluate(()=>!!currentRentalReceipt),false);
+ async function sign(id){const c=legacy.locator("#"+id);await c.evaluate(e=>{e.style.display="block";for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){if(getComputedStyle(p).display==="none")p.style.display="block";}});await c.scrollIntoViewIfNeeded();const b=await c.boundingBox();assert(b&&b.width>20&&b.height>20);await legacy.mouse.move(b.x+10,b.y+10);await legacy.mouse.down();await legacy.mouse.move(b.x+45,b.y+25,{steps:4});await legacy.mouse.up();assert(await legacy.evaluate(id=>signaturePads[id].hasInk(),id));}
+ await sign("borrowerSignature");await legacy.evaluate(async()=>{await borrowToolAction();});assert.equal(await legacy.evaluate(()=>currentRentalReceipt.status),"借出中");
+ await legacy.evaluate(async()=>{await returnToolAction();});assert.equal(await legacy.evaluate(()=>currentRentalTool.status),"借出");
+ await sign("operatorSignature");await legacy.evaluate(async()=>{await returnToolAction();});assert.equal(await legacy.evaluate(()=>currentRentalTool.status),"在庫");assert.equal(await legacy.evaluate(()=>signaturePads.operatorSignature.hasInk()),false);assert.equal(calls.filter(c=>c.method==="POST").length,2);
+ console.log("PASS: signature required, canvas signature capture, demo tool borrowing and returning, signature reset, no additional production requests.");
  assert.deepEqual(legacyErrors,[]);await legacy.close();
  console.log("PASS: legacy homepage, QR parsing, inventory search, tool search, intercepted stock-in/out requests and invalid quantity rejection.");
  assert.deepEqual(errors,[]);console.log("PASS: real XLSX import, reconciliation, count confirmation, offset original-sheet export, report and stale-source reset.");
