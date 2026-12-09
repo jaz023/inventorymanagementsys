@@ -66,5 +66,17 @@ function book(name,rows,offset="A1"){const w=X.utils.book_new(),s=X.utils.aoa_to
  await p.locator("#liveLogs").click();await p.waitForFunction(()=>document.querySelector("#liveStatus").textContent.includes("HTTP 503"));
  assert.equal(await p.evaluate(()=>!!live.logs),false);
  console.log("PASS: mock GAS GET-only allowlist, dual identifiers, deduplication, non-atomic snapshot warning, stale data reset and API failure.");
+
+ // Preserve representative workbook features; explicitly not a guarantee for arbitrary templates.
+ const complex=path.join(tmp,"complex.xlsx"),cw=X.utils.book_new(),cs=X.utils.aoa_to_sheet([["IMR710"],[],["在庫口座","名称","Drawing No.","棚卸実数","記事"],["A1","Part","0001","",""],["A2","Other","0002","",""]]);
+ cs["!merges"]=[{s:{r:0,c:0},e:{r:0,c:4}}];cs["!cols"]=[{wch:20},{wch:30},{wch:16},{wch:12},{wch:22}];cs["G1"]={t:"n",v:2,f:"1+1"};cs["!ref"]="A1:G5";
+ X.utils.book_append_sheet(cw,cs,"Japan");X.utils.book_append_sheet(cw,X.utils.aoa_to_sheet([["Keep",123]]),"Reference");X.writeFile(cw,complex,{cellStyles:true});
+ await p.goto(url+"/stocktaking.html");await p.locator("#sheet").fill("Japan");
+ for(const [id,f] of [["jp",complex],["prev",prev],["stock",stock],["logs",logs]])await p.locator("#"+id).setInputFiles(f);
+ await p.locator("#from").fill("2026-06-22T00:00");await p.locator("#to").fill("2026-12-09T23:59");await p.locator("#complete").check();await p.locator("#run").click();await p.waitForFunction(()=>document.querySelectorAll("#results tr").length===2);
+ await p.locator("#operator").fill("TEST");for(const [i,v] of [[0,"8"],[1,"0"]]){await p.locator('[data-i="'+i+'"][data-k="actual"]').fill(v);await p.locator('[data-i="'+i+'"][data-k="actual"]').press("Tab");await p.locator('[data-i="'+i+'"][data-k="verified"]').check();}
+ const [cx]=await Promise.all([p.waitForEvent("download"),p.locator("#xlsxFill").click()]);const cp=path.join(tmp,"complex-filled.xlsx");await cx.saveAs(cp);const cr=X.readFile(cp,{cellStyles:true});
+ assert.deepEqual(cr.SheetNames,["Japan","Reference"]);assert.equal(cr.Sheets.Reference.B1.v,123);assert.equal(cr.Sheets.Japan.G1.f,"1+1");assert.equal(cr.Sheets.Japan.D4.v,8);assert.equal(cr.Sheets.Japan.D5.v,0);assert.deepEqual(cr.Sheets.Japan["!merges"],cs["!merges"]);assert(cr.Sheets.Japan["!cols"]?.[0]?.width>0);
+ console.log("PASS: representative merged cells, extra sheet, formula, column widths and original count fields.");
  assert.deepEqual(errors,[]);console.log("PASS: real XLSX import, reconciliation, count confirmation, offset original-sheet export, report and stale-source reset.");
  }finally{if(b)await b.close();server.close();fs.rmSync(tmp,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
