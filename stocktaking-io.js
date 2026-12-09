@@ -29,7 +29,7 @@ read=async function(id){
  if(live[id])return live[id];
  throw Error("請選擇 "+id);
 };
-async function get(params){const res=await fetch(base+"?"+new URLSearchParams({...params,_t:Date.now()}),{cache:"no-store"});if(!res.ok)throw Error("HTTP "+res.status);const d=await res.json();if(d.status!=="ok")throw Error(d.message||"API failure");return d;}
+async function get(params){if(!["log_search","search_inventory"].includes(params.action))throw Error("唯讀 API 限制");const res=await fetch(base+"?"+new URLSearchParams({...params,_t:Date.now()}),{method:"GET",cache:"no-store",signal:AbortSignal.timeout(30000)});if(!res.ok)throw Error("HTTP "+res.status);const d=await res.json();if(d.status!=="ok")throw Error(d.message||"API failure");return d;}
 $("liveLogs").onclick=async()=>{try{
  invalidate(); const epoch=sourceEpoch; delete live.logs; const a=$("from").value,b=$("to").value;if(!a||!b)throw Error("先設定基準時間");
  const d=await get({action:"log_search",q:"",type:"",from:a.slice(0,10),to:b.slice(0,10)});
@@ -42,8 +42,8 @@ $("liveStock").onclick=async()=>{try{
  invalidate(); const epoch=sourceEpoch; delete live.stock; const j=parts(await read("jp"));if(!j.length)throw Error("日本清冊空白");
  let rows=[],missing=[],seen=new Set();
  for(const p of j){const q=p.account||p.drawing;if(!q){missing.push("空白識別");continue;}
- const d=await get({action:"search_inventory",q});if(!Array.isArray(d.items))throw Error("API 未提供 items");
- const found=d.items.filter(x=>(p.account&&key(x.model)===key(p.account))||(p.drawing&&norm(x.drawingNo)===norm(p.drawing)));
+ const queries=[...new Set([p.account,p.drawing].filter(Boolean))];const replies=await Promise.all(queries.map(q=>get({action:"search_inventory",q})));if(replies.some(d=>!Array.isArray(d.items)))throw Error("API 未提供 items");
+ const found=replies.flatMap(d=>d.items).filter(x=>(p.account&&key(x.model)===key(p.account))||(p.drawing&&norm(x.drawingNo)===norm(p.drawing)));
  if(!found.length)missing.push(q);
  for(const x of found){const sid=String(x.serialNo||x.no||"");const k=JSON.stringify([sid,x.drawingNo,x.model,x.tana]);if(seen.has(k))continue;seen.add(k);rows.push([x.model,x.drawingNo,sid,x.nameJP,x.stock,x.tana]);}
  }
