@@ -78,5 +78,29 @@ function book(name,rows,offset="A1"){const w=X.utils.book_new(),s=X.utils.aoa_to
  const [cx]=await Promise.all([p.waitForEvent("download"),p.locator("#xlsxFill").click()]);const cp=path.join(tmp,"complex-filled.xlsx");await cx.saveAs(cp);const cr=X.readFile(cp,{cellStyles:true});
  assert.deepEqual(cr.SheetNames,["Japan","Reference"]);assert.equal(cr.Sheets.Reference.B1.v,123);assert.equal(cr.Sheets.Japan.G1.f,"1+1");assert.equal(cr.Sheets.Japan.D4.v,8);assert.equal(cr.Sheets.Japan.D5.v,0);assert.deepEqual(cr.Sheets.Japan["!merges"],cs["!merges"]);assert(cr.Sheets.Japan["!cols"]?.[0]?.width>0);
  console.log("PASS: representative merged cells, extra sheet, formula, column widths and original count fields.");
+
+ // Actual PDF browser rendering and export using a generated non-confidential fixture.
+ const P=require("pdf-lib"),pd=await P.PDFDocument.create(),pp=pd.addPage([400,300]),pf=await pd.embedFont(P.StandardFonts.Helvetica);
+ pp.drawText("IMR710 TEST A1 A2",{x:25,y:260,size:14,font:pf});
+ pp.drawRectangle({x:280,y:180,width:45,height:22,borderWidth:1,borderColor:P.rgb(0,0,0)});
+ pp.drawRectangle({x:280,y:140,width:45,height:22,borderWidth:1,borderColor:P.rgb(0,0,0)});
+ const pdf=path.join(tmp,"sample.pdf");fs.writeFileSync(pdf,await pd.save());
+ const pdfRoot=path.dirname(require.resolve("pdfjs-dist/package.json"));
+ await p.route("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/**",route=>{const name=new URL(route.request().url()).pathname.split("/").pop();if(!["pdf.min.mjs","pdf.worker.min.mjs"].includes(name))return route.abort();return route.fulfill({contentType:"text/javascript",headers:{"Access-Control-Allow-Origin":"*"},body:fs.readFileSync(path.join(pdfRoot,"build",name))});});
+ await p.route("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/**",route=>route.fulfill({contentType:"application/javascript",body:fs.readFileSync(require.resolve("pdf-lib/dist/pdf-lib.min.js"))}));
+ await p.goto(url+"/stocktaking.html");
+ for(const [id,f] of [["jp",jp],["prev",prev],["stock",stock],["logs",logs]])await p.locator("#"+id).setInputFiles(f);
+ await p.locator("#from").fill("2026-06-22T00:00");await p.locator("#to").fill("2026-12-09T23:59");await p.locator("#complete").check();await p.locator("#run").click();await p.waitForFunction(()=>document.querySelectorAll("#results tr").length===2);
+ await p.locator("#operator").fill("TEST");for(const [i,v] of [[0,"8"],[1,"0"]]){await p.locator('[data-i="'+i+'"][data-k="actual"]').fill(v);await p.locator('[data-i="'+i+'"][data-k="actual"]').press("Tab");await p.locator('[data-i="'+i+'"][data-k="verified"]').check();}
+ await p.locator("#pdf").setInputFiles(pdf);await p.locator("#pdfLoad").click();await p.waitForFunction(()=>document.querySelector("#pdfStatus").textContent.includes("已載入"),{},{timeout:60000});
+ await p.locator("#pdfText").click();await p.waitForFunction(()=>document.querySelector("#pdfExtract").value.includes("IMR710 TEST A1 A2"));
+ await p.locator("#pdfRefresh").click();
+ const box=await p.locator("#pdfCanvas").boundingBox();
+ for(const [i,y] of [[0,109],[1,149]]){await p.locator("#pdfRow").selectOption(String(i));await p.locator("#pdfCanvas").click({position:{x:box.width*302.5/400,y:box.height*y/300}});}
+ await p.locator("#pdfAttest").check();
+ const [pdfdl]=await Promise.all([p.waitForEvent("download"),p.locator("#pdfFill").click()]);const pfout=path.join(tmp,"filled.pdf");await pdfdl.saveAs(pfout);
+ const pdfOut=await P.PDFDocument.load(fs.readFileSync(pfout));assert.equal(pdfOut.getPageCount(),1);
+ const pdfjs=await import("pdfjs-dist/legacy/build/pdf.mjs");const decoded=await pdfjs.getDocument({data:new Uint8Array(fs.readFileSync(pfout)),isEvalSupported:false}).promise;const txt=(await (await decoded.getPage(1)).getTextContent()).items.map(x=>x.str);assert(txt.includes("8"));assert(txt.includes("0"));assert(txt.join(" ").includes("IMR710 TEST A1 A2"));await decoded.destroy();
+ console.log("PASS: actual PDF rendering, text extraction, manual coordinate overlay and output verification.");
  assert.deepEqual(errors,[]);console.log("PASS: real XLSX import, reconciliation, count confirmation, offset original-sheet export, report and stale-source reset.");
  }finally{if(b)await b.close();server.close();fs.rmSync(tmp,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
