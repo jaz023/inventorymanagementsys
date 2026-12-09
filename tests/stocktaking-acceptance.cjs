@@ -102,6 +102,15 @@ function book(name,rows,offset="A1"){const w=X.utils.book_new(),s=X.utils.aoa_to
  const pdfOut=await P.PDFDocument.load(fs.readFileSync(pfout));assert.equal(pdfOut.getPageCount(),1);
  const pdfjs=await import("pdfjs-dist/legacy/build/pdf.mjs");const decoded=await pdfjs.getDocument({data:new Uint8Array(fs.readFileSync(pfout)),isEvalSupported:false}).promise;const txt=(await (await decoded.getPage(1)).getTextContent()).items.map(x=>x.str);assert(txt.includes("8"));assert(txt.includes("0"));assert(txt.join(" ").includes("IMR710 TEST A1 A2"));await decoded.destroy();
  console.log("PASS: actual PDF rendering, text extraction, manual coordinate overlay and output verification.");
+ await p.locator("#pdfExtract").evaluate(e=>{e.value="=== Page 1 ===\nS1P01405 Test Part\nS1P01406 Second Part";});
+ const [draft]=await Promise.all([p.waitForEvent("download"),p.locator("#pdfToExcel").click()]);const df=path.join(tmp,"draft.xlsx");await draft.saveAs(df);const dw=X.readFile(df);
+ assert.deepEqual(dw.SheetNames,["OCR review","Japan","Raw OCR","Instructions"]);assert.equal(dw.Sheets.Japan.A2.v,"S1P01405");assert.equal(dw.Sheets.Japan.F2.v,"未確認");
+ await p.locator("#jp").setInputFiles(df);await p.locator("#run").click();await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("未核對"));assert.equal(await p.locator("#results tr").count(),0);
+ dw.Sheets.Japan.F2={t:"s",v:"確認済"};dw.Sheets.Japan.F3={t:"s",v:"確認済"};const reviewed=path.join(tmp,"reviewed.xlsx");X.writeFile(dw,reviewed);
+ await p.locator("#jp").setInputFiles(reviewed);await p.locator("#run").click();await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("全部頁面"));
+ await p.locator("#reviewScope").check();await p.locator("#run").click();await p.waitForFunction(()=>document.querySelectorAll("#results tr").length===2);
+ console.log("PASS: OCR Excel draft export, unreviewed rows blocked, full-scope attestation required and reviewed draft import.");
+
 
  // Actual Japanese + English OCR against synthetic raster, local installed language models.
  const T=require("tesseract.js");
