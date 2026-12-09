@@ -2078,6 +2078,20 @@ async function exportAllTransactions_() {
   } catch(e) { alert("履歴取得失敗: "+e.message); }
 }
 
+async function exportTransactionsXlsx_(all=false) {
+  try {
+    const logs=all?await fetchStockHistory_({keyword:"",type:"",from:"",to:""}):lastHistoryRows.slice();
+    if(!logs.length)return alert("操作履歴がありません。");
+    if(!window.XLSX)throw new Error("Excel library unavailable. CSV export remains available.");
+    if(!confirm("操作履歴 "+logs.length+" 件をExcel出力しますか？"))return;
+    const X=window.XLSX;
+    const rows=historyExportRows_(logs);
+    const ws=X.utils.aoa_to_sheet(rows.map((row,i)=>row.map((v,j)=>i&&[5,6,7].includes(j)&&v!==null&&v!==undefined&&String(v).trim()!==""&&Number.isSafeInteger(Number(v))?Number(v):String(v??""))));
+    const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,"Transactions");
+    X.writeFile(wb,"inventory-transactions-"+new Date().toISOString().slice(0,10)+".xlsx");
+  } catch(e){alert("Excel出力失敗: "+e.message);}
+}
+
 function initSignaturePad_(id) {
   const canvas = document.getElementById(id); if (!canvas) return;
   canvas.style.touchAction = "none";
