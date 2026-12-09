@@ -80,12 +80,15 @@ function file(name,data,type){const u=URL.createObjectURL(new Blob([data],{type}
 async function read(id){const f=$(id).files[0];if(!f)throw Error("請選擇 "+id);return parseCSV(await f.text());}
 $("run").onclick=async()=>{try{
  original=null;
+ const epoch=++sourceEpoch;
  const [j,p,s,l]=await Promise.all(["jp","prev","stock","logs"].map(read));
+ if(epoch!==sourceEpoch)throw Error("資料來源已變更，請重新比對");
+ if(!j.rows.length)throw Error("日本清冊沒有部品");
  for(const [d,label] of [[j,"日本"],[p,"前次"],[s,"Stock"]]){if(!has(d,"account")&&!has(d,"drawing"))throw Error(label+" 缺少識別欄位");requireCols(d,["name"],label);}
  requireCols(p,["qty"],"前次");requireCols(s,["qty"],"Stock");requireCols(l,["time","type","amount","before","after"],"操作履歴");if(!has(l,"serial")&&!has(l,"drawing"))throw Error("履歴缺少識別欄位");
  const from=date($("from").value),to=date($("to").value);if(!Number.isFinite(from)||!Number.isFinite(to)||from>=to)throw Error("請設定正確基準時間");
  results=reconcile(parts(j),parts(p),parts(s),l,from,to,$("complete").checked && !live.stock);
- meta={from:$("from").value,to:$("to").value,complete:$("complete").checked,sources:["jp","prev","stock","logs"].map(id=>$(id).files[0]?.name||"live/manual")};
+ meta={from:$("from").value,to:$("to").value,complete:$("complete").checked && !live.stock,sources:["jp","prev","stock","logs"].map(id=>$(id).files[0]?.name||"live/manual")};
  $("status").textContent="比對完成。帳面一致不等於實物確認。";render();
  }catch(e){results=[];meta={};render();$("status").textContent=e.message;}};
 $("filter").onchange=render;
