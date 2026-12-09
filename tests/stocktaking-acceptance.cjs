@@ -37,5 +37,34 @@ function book(name,rows,offset="A1"){const w=X.utils.book_new(),s=X.utils.aoa_to
  }
  const [csv]=await Promise.all([p.waitForEvent("download"),p.evaluate(()=>window.exportHistoryCsv())]);const cf=path.join(tmp,"history.csv");await csv.saveAs(cf);assert.match(fs.readFileSync(cf,"utf8"),/inventory|日時/);assert.match(fs.readFileSync(cf,"utf8"),/"'=1\+1"/);
  console.log("PASS: real transaction XLSX and CSV exports, identifiers, numeric counts, formula injection defense.");
+
+ // Browser API contract checks: mock only; never contact the real GAS endpoint.
+ const requests=[];
+ await p.route("https://script.google.com/**",async route=>{
+  const u=new URL(route.request().url());const action=u.searchParams.get("action");
+  requests.push({action,method:route.request().method(),q:u.searchParams.get("q")});
+  assert.equal(route.request().method(),"GET");assert(["log_search","search_inventory"].includes(action));
+  let body;
+  if(action==="log_search")body={status:"ok",logs:[{timeText:"2026/07/01 10:00",type:"出庫",code:"0001",serialNo:"S1",qty:2,stockBefore:10,stockAfter:8}]};
+  else {const q=u.searchParams.get("q");const all=[{model:"A1",drawingNo:"0001",serialNo:"S1",nameJP:"Part",stock:8},{model:"A2",drawingNo:"0002",serialNo:"S2",nameJP:"Other",stock:0}];body={status:"ok",items:all.filter(x=>x.model===q||x.drawingNo===q)};}
+  await route.fulfill({status:200,contentType:"application/json",headers:{"Access-Control-Allow-Origin":"*"},body:JSON.stringify(body)});
+ });
+ await p.goto(url+"/stocktaking.html");
+ for(const [id,f] of [["jp",jp],["prev",prev]])await p.locator("#"+id).setInputFiles(f);
+ await p.locator("#from").fill("2026-06-22T00:00");await p.locator("#to").fill("2026-12-09T23:59");
+ await p.locator("#liveLogs").click();await p.waitForFunction(()=>document.querySelector("#liveStatus").textContent.includes("已取得 1 筆"));
+ await p.locator("#liveStock").click();await p.waitForFunction(()=>document.querySelector("#liveStatus").textContent.includes("唯讀查詢完成"));
+ assert.equal(requests.length,5);assert.deepEqual(requests.filter(x=>x.action==="search_inventory").map(x=>x.q).sort(),["0001","0002","A1","A2"]);
+ await p.locator("#complete").check();await p.locator("#run").click();await p.waitForFunction(()=>document.querySelectorAll("#results tr").length===2);
+ assert.match(await p.locator("#results tr").first().locator("td").nth(9).innerText(),/履歴完整性未確認/);
+ const forbidden=await p.evaluate(async()=>{try{await get({action:"stockOut"});return false;}catch(e){return e.message.includes("唯讀");}});
+ assert.equal(forbidden,true);assert.equal(requests.length,5);
+ await p.locator("#from").fill("2026-06-23T00:00");assert.equal(await p.locator("#results tr").count(),0);
+ assert.equal(await p.evaluate(()=>!!live.logs),false);
+ await p.unroute("https://script.google.com/**");
+ await p.route("https://script.google.com/**",route=>route.fulfill({status:503,body:"unavailable"}));
+ await p.locator("#liveLogs").click();await p.waitForFunction(()=>document.querySelector("#liveStatus").textContent.includes("HTTP 503"));
+ assert.equal(await p.evaluate(()=>!!live.logs),false);
+ console.log("PASS: mock GAS GET-only allowlist, dual identifiers, deduplication, non-atomic snapshot warning, stale data reset and API failure.");
  assert.deepEqual(errors,[]);console.log("PASS: real XLSX import, reconciliation, count confirmation, offset original-sheet export, report and stale-source reset.");
  }finally{if(b)await b.close();server.close();fs.rmSync(tmp,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
