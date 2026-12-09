@@ -118,5 +118,33 @@ function book(name,rows,offset="A1"){const w=X.utils.book_new(),s=X.utils.aoa_to
  const ld=path.join(tmp,"lang");fs.mkdirSync(ld);for(const lang of ["jpn","eng"])fs.copyFileSync(path.join(langPath(lang),lang+".traineddata.gz"),path.join(ld,lang+".traineddata.gz"));
  const raster=await p.evaluate(()=>{const c=document.createElement("canvas");c.width=1400;c.height=300;const ctx=c.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle="black";ctx.font="bold 80px sans-serif";ctx.fillText("IMR710 12345",60,120);ctx.font="64px sans-serif";ctx.fillText("在庫口座  棚卸実数",60,230);return c.toDataURL("image/png").split(",")[1];});
  const worker=await T.createWorker("jpn+eng",1,{langPath:ld,cacheMethod:"none"});try{const rec=await worker.recognize(Buffer.from(raster,"base64"));assert(rec.data.text.replace(/\s/g,"").includes("12345"));assert(Number.isFinite(rec.data.confidence));console.log("PASS: real raster OCR with Japanese and English language models, numeric recognition and confidence.");}finally{await worker.terminate();}
+
+ // Existing Inventory UI regression with all external requests intercepted.
+ const legacy=await b.newPage();const legacyErrors=[],calls=[];legacy.on("pageerror",e=>legacyErrors.push(e.message));legacy.on("dialog",d=>d.accept());
+ await legacy.route("**/*",async route=>{
+ const req=route.request(),u=new URL(req.url());
+ if(u.origin===url)return route.continue();
+ if(u.hostname==="cdn.jsdelivr.net"&&u.pathname.includes("/xlsx@"))return route.fulfill({contentType:"application/javascript",body:fs.readFileSync(require.resolve("xlsx/dist/xlsx.full.min.js"))});
+ if(u.hostname!=="script.google.com")return route.abort();
+ const data=req.method()==="POST"?new URLSearchParams(req.postData()||""):u.searchParams;
+ const action=data.get("action");calls.push({action,method:req.method(),quantity:data.get("quantity"),code:data.get("code"),serial:data.get("serialNo")});
+ let body={status:"ok"};
+ if(action==="stats")body={itemCount:2,totalStock:8};
+ if(action==="logs"||action==="log_search")body={status:"ok",logs:[]};
+ if(action==="search_inventory")body={status:"ok",items:[{drawingNo:"0001",nameJP:"TEST PART",model:"A1",serialNo:"S1",stock:8,tana:"A"}]};
+ if(action==="tool_item")body={status:"ok",tool:{toolId:"T1",toolName:"TEST TOOL",status:"在庫"}};
+ if(action==="stockIn"||action==="stockOut")body={status:"ok",stock:8};
+ await route.fulfill({status:200,contentType:"application/json",headers:{"Access-Control-Allow-Origin":"*"},body:JSON.stringify(body)});
+ });
+ await legacy.goto(url+"/index.html?demo=1");await legacy.waitForFunction(()=>document.getElementById("totalStock").textContent==="8");
+ const qr=await legacy.evaluate(()=>normalizeQrFields(parseQrText("NO=1|DRW=0001|SID=S1|JP=TEST PART|MDL=A1")));assert.equal(qr.drawing,"0001");assert.equal(qr.sid,"S1");
+ await legacy.evaluate(async()=>{document.getElementById("inventorySearchInput").value="0001";await searchInventoryItems();});assert.match(await legacy.locator("#inventorySearchBody").innerText(),/TEST PART/);
+ await legacy.evaluate(async()=>{document.getElementById("toolSearchInput").value="T1";await searchTools();});assert.match(await legacy.locator("#toolSearchResult").innerText(),/TEST TOOL/);
+ await legacy.evaluate(async()=>{currentIn={code:"0001",drawing:"0001",sid:"S1",nameJP:"TEST PART",serialManaged:"NO"};document.getElementById("operatorIn").value="Jason";document.getElementById("stockInQty").value="2";await addStock();});
+ await legacy.evaluate(async()=>{currentOut={code:"0001",drawing:"0001",sid:"S1",nameJP:"TEST PART",serialManaged:"NO"};document.getElementById("operatorOut").value="Jason";document.getElementById("stockOutQty").value="1";await submitStockOut();});
+ const transactions=calls.filter(c=>c.method==="POST");assert.deepEqual(transactions.map(c=>[c.action,c.quantity,c.code,c.serial]),[["stockIn","2","0001","S1"],["stockOut","1","0001","S1"]]);
+ await legacy.evaluate(async()=>{currentOut={code:"0001",sid:"S1",serialManaged:"NO"};document.getElementById("stockOutQty").value="0";await submitStockOut();});assert.equal(calls.filter(c=>c.method==="POST").length,2);
+ assert.deepEqual(legacyErrors,[]);await legacy.close();
+ console.log("PASS: legacy homepage, QR parsing, inventory search, tool search, intercepted stock-in/out requests and invalid quantity rejection.");
  assert.deepEqual(errors,[]);console.log("PASS: real XLSX import, reconciliation, count confirmation, offset original-sheet export, report and stale-source reset.");
  }finally{if(b)await b.close();server.close();fs.rmSync(tmp,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
