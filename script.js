@@ -2043,6 +2043,7 @@ async function fetchStockHistory_(filters) {
 async function searchStockHistory() {
   const body = document.getElementById("historyBody");
   const filters = { keyword:document.getElementById("historyKeyword")?.value.trim() || "", type:document.getElementById("historyType")?.value || "", from:document.getElementById("historyFrom")?.value || "", to:document.getElementById("historyTo")?.value || "" };
+  lastHistoryRows = [];
   body.innerHTML = `<tr><td colspan="8" class="empty-cell">読み込み中...</td></tr>`;
   try {
     lastHistoryRows = await fetchStockHistory_(filters);
@@ -2051,11 +2052,30 @@ async function searchStockHistory() {
   } catch (e) { body.innerHTML = `<tr><td colspan="8" class="empty-cell">読み込みに失敗しました：${escapeHtml(e.message)}</td></tr>`; }
 }
 
+function historyExportRows_(logs) {
+  return [["日時","種別","部品","Drawing No.","Serial No.","数量","変動前在庫","変動後在庫","理由","担当者"], ...logs.map(r => [r.timeText,r.type,r.productName,r.code,r.serialNo,r.qty,r.stockBefore,r.stockAfter,r.reason,r.operator])];
+}
+function downloadTransactionCsv_(logs) {
+  const rows = historyExportRows_(logs);
+  const csv = "\ufeff" + rows.map(row => row.map(v => {
+    let t=String(v ?? "");
+    if (/^[\s]*[=+@-]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t="'"+t;
+    return '"' + t.replaceAll('"','""') + '"';
+  }).join(",")).join("\r\n");
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  const a=Object.assign(document.createElement("a"),{href:url,download:"inventory-transactions-"+new Date().toISOString().slice(0,10)+".csv"});
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function exportHistoryCsv() {
   if (!lastHistoryRows.length) return alert("先に履歴を検索してください。");
-  const rows = [["日時","種別","部品", "Drawing No.","Serial No.","数量","変動前在庫","変動後在庫","理由","担当者"], ...lastHistoryRows.map(r => [r.timeText,r.type,r.productName,r.code,r.serialNo,r.qty,r.stockBefore,r.stockAfter,r.reason,r.operator])];
-  const csv = "\ufeff" + rows.map(row => row.map(v => `"${String(v ?? "").replaceAll('"','""')}"`).join(",")).join("\n");
-  const a = Object.assign(document.createElement("a"), { href:URL.createObjectURL(new Blob([csv],{type:"text/csv"})), download:`inventory-log-${new Date().toISOString().slice(0,10)}.csv` }); a.click(); URL.revokeObjectURL(a.href);
+  downloadTransactionCsv_(lastHistoryRows);
+}
+async function exportAllTransactions_() {
+  try {
+    const logs=await fetchStockHistory_({keyword:"",type:"",from:"",to:""});
+    if (!confirm("取得した全操作履歴: "+logs.length+" 件。CSVを出力しますか？")) return;
+    downloadTransactionCsv_(logs);
+  } catch(e) { alert("履歴取得失敗: "+e.message); }
 }
 
 function initSignaturePad_(id) {
