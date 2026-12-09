@@ -102,5 +102,12 @@ function book(name,rows,offset="A1"){const w=X.utils.book_new(),s=X.utils.aoa_to
  const pdfOut=await P.PDFDocument.load(fs.readFileSync(pfout));assert.equal(pdfOut.getPageCount(),1);
  const pdfjs=await import("pdfjs-dist/legacy/build/pdf.mjs");const decoded=await pdfjs.getDocument({data:new Uint8Array(fs.readFileSync(pfout)),isEvalSupported:false}).promise;const txt=(await (await decoded.getPage(1)).getTextContent()).items.map(x=>x.str);assert(txt.includes("8"));assert(txt.includes("0"));assert(txt.join(" ").includes("IMR710 TEST A1 A2"));await decoded.destroy();
  console.log("PASS: actual PDF rendering, text extraction, manual coordinate overlay and output verification.");
+
+ // Actual Japanese + English OCR against synthetic raster, local installed language models.
+ const T=require("tesseract.js");
+ function langPath(lang){const root=path.dirname(require.resolve("@tesseract.js-data/"+lang+"/package.json"));const dirs=[root,path.join(root,"4.0.0_best_int"),path.join(root,"4.0.0")];for(const d of dirs){if(fs.existsSync(path.join(d,lang+".traineddata.gz")))return d;}throw Error("Missing traineddata: "+lang);}
+ const ld=path.join(tmp,"lang");fs.mkdirSync(ld);for(const lang of ["jpn","eng"])fs.copyFileSync(path.join(langPath(lang),lang+".traineddata.gz"),path.join(ld,lang+".traineddata.gz"));
+ const raster=await p.evaluate(()=>{const c=document.createElement("canvas");c.width=1400;c.height=300;const ctx=c.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle="black";ctx.font="bold 80px sans-serif";ctx.fillText("IMR710 12345",60,120);ctx.font="64px sans-serif";ctx.fillText("在庫口座  棚卸実数",60,230);return c.toDataURL("image/png").split(",")[1];});
+ const worker=await T.createWorker("jpn+eng",1,{langPath:ld,cacheMethod:"none"});try{const rec=await worker.recognize(Buffer.from(raster,"base64"));assert(rec.data.text.replace(/\s/g,"").includes("12345"));assert(Number.isFinite(rec.data.confidence));console.log("PASS: real raster OCR with Japanese and English language models, numeric recognition and confidence.");}finally{await worker.terminate();}
  assert.deepEqual(errors,[]);console.log("PASS: real XLSX import, reconciliation, count confirmation, offset original-sheet export, report and stale-source reset.");
  }finally{if(b)await b.close();server.close();fs.rmSync(tmp,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
