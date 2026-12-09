@@ -9,7 +9,7 @@ function workbookLib(){if(!window.XLSX)throw Error("Excel library unavailable; u
 async function loadWorkbook(f,id){
  const X=workbookLib(),wb=X.read(await f.arrayBuffer(),{type:"array",cellDates:false,cellStyles:true});
  const wanted=$("sheet").value.trim();
- const sn=id==="stock"&&wb.SheetNames.includes("stock")?"stock":wanted&&wb.SheetNames.includes(wanted)?wanted:wb.SheetNames.length===1?wb.SheetNames[0]:null;
+ const sn=id==="stock"&&wb.SheetNames.includes("stock")?"stock":wanted&&wb.SheetNames.includes(wanted)?wanted:((id==="jp"||id==="prev")&&wb.SheetNames.includes("Japan"))?"Japan":wb.SheetNames.length===1?wb.SheetNames[0]:null;
  if(!sn)throw Error("請指定工作表："+wb.SheetNames.join(", "));
  const ws=wb.Sheets[sn];const origin=X.utils.decode_range(ws["!ref"]||"A1").s;
  const rows=X.utils.sheet_to_json(ws,{header:1,raw:false,defval:"",blankrows:true});
@@ -19,6 +19,17 @@ async function loadWorkbook(f,id){
  const width=h.length,body=[],sourceRows=[];
  for(let i=hi+1;i<rows.length;i++){let r=rows[i].slice(0,width);while(r.length<width)r.push("");if(!r.some(v=>String(v).trim()))continue;body.push(r);sourceRows.push(i+origin.r);}
  const d=fromMatrix([h,...body]);d.sourceRows=sourceRows;
+ if(["jp","prev"].includes(id)){
+  const review=key("核對狀態");
+  const isDraft=wb.SheetNames.includes("OCR review")||wb.SheetNames.includes("Raw OCR");
+  if(isDraft&&(sn!=="Japan"||!d.headers.includes(review)))throw Error("PDF 草稿必須選擇 Japan 工作表，並保留核對狀態欄");
+  if(d.headers.includes(review)){
+   if(!d.rows.length)throw Error("PDF 草稿無有效資料，請人工補列");
+   const pending=d.rows.filter(x=>norm(x[review])!=="確認済"||!field(x,"name").trim()||(!field(x,"account").trim()&&!field(x,"drawing").trim())||(id==="prev"&&num(field(x,"qty"))===null));
+   if(pending.length)throw Error("尚有 "+pending.length+" 筆未核對或必要欄位缺漏，請在 Excel 修正並標記確認済");
+   if(isDraft&&!$("reviewScope").checked)throw Error("請確認已比對原 PDF 全部頁面並補齊漏列");
+  }
+ }
  if(id==="jp")original={wb,sn,h,sourceRows,colOffset:origin.c};
  return d;
 }
@@ -66,4 +77,4 @@ $("xlsxFill").onclick=()=>{try{
  ws["!ref"]=X.utils.encode_range(range);X.writeFile(wb,"IMR710-confirmed-copy.xlsx",{cellStyles:true});
  }catch(e){alert(e.message);}};
 $("print").onclick=()=>window.print();
-for(const id of ["jp","prev","stock","logs","from","to","complete","sheet","transcription"]){$(id).addEventListener("change",()=>{invalidate();if(["jp","sheet","transcription","stock"].includes(id))delete live.stock;if(["from","to","logs"].includes(id)){delete live.logs;$("complete").checked=false;} });}
+for(const id of ["jp","prev","stock","logs","from","to","complete","sheet","transcription","reviewScope"]){$(id).addEventListener("change",()=>{invalidate();if(["jp","sheet","transcription","stock"].includes(id))delete live.stock;if(["from","to","logs"].includes(id)){delete live.logs;$("complete").checked=false;} });}
