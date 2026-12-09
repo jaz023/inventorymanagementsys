@@ -97,7 +97,7 @@ const head=["在庫口座","図番","日本名称","Inventory名称","棚番","�
 function exportRows(rs){return [head,...rs.map(r=>[r.p.account,r.l?.drawing||r.p.drawing,r.p.name,r.l?.name,r.l?.shelf,r.previous,r.ins,r.outs,r.expected,r.stock,r.delta,r.flags.join("；")||"帳面一致",r.actual,r.note,r.operator,r.confirmedAt])];}
 $("all").onclick=()=>download("stocktaking-all.csv",exportRows(results));
 $("diff").onclick=()=>download("stocktaking-differences.csv",exportRows(results.filter(r=>r.flags.length)));
-$("report").onclick=()=>{if(!results.length||results.some(r=>!r.verified)){alert("尚有實物未確認，不可輸出正式實數");return;}download("IMR710-confirmed.csv",[["在庫口座","名称","棚卸実数","単位","記事"],...results.map(r=>[r.p.account,r.p.name,r.actual,"PC",r.note])]);};
+$("report").onclick=()=>{if(!results.length||results.some(r=>!r.verified||num(r.actual)===null||!r.operator||!r.confirmedAt)){alert("尚有實物未確認，不可輸出正式實數");return;}download("IMR710-confirmed.csv",[["在庫口座","名称","棚卸実数","単位","記事"],...results.map(r=>[r.p.account,r.p.name,r.actual,"PC",r.note])]);};
 $("template").onclick=()=>download("IMR710-template.csv",[["在庫口座","名称","Drawing No.","棚番","棚卸実数","記事"]]);
 $("save").onclick=()=>file("stocktaking-session.json",JSON.stringify({version:1,meta,results},null,2),"application/json");
 $("restore").onchange=async()=>{try{const x=JSON.parse(await $("restore").files[0].text());if(x.version!==1||!Array.isArray(x.results)||x.results.some(r=>!r.p||!Array.isArray(r.flags)))throw Error("無效案件");original=null;results=x.results.map(r=>({...r,verified:false,operator:"",confirmedAt:""}));meta=x.meta||{};$("status").textContent="已載入案件；實物確認需重新確認。";render();}catch(e){alert(e.message);}};
