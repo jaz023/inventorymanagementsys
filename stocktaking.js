@@ -13,11 +13,11 @@ function parseCSV(s){
  let h=rows.shift().map(key);if(new Set(h).size!==h.length)throw Error("重複欄位");
  return {headers:h,rows:rows.map((r,i)=>{if(r.length!==h.length)throw Error("CSV 欄位數錯誤："+(i+2));return Object.fromEntries(h.map((x,j)=>[x,r[j]]));})};
 }
-const aliases={account:["在庫口座","Model","Account"],drawing:["Drawing No.","DrawingNo","図番","Drawing"],serial:["Serial No.","SerialNo","Serial"],name:["名称","PartsName JP","部品","PartsName"],qty:["棚卸実数","Stock","数量"],shelf:["棚番","Tana"],note:["記事","Remarks"],time:["日時","Time"],type:["種別","Type"],amount:["数量","Quantity"],before:["変動前在庫","StockBefore"],after:["変動後在庫","StockAfter"],reason:["理由","Reason"],operator:["担当者","Operator"],id:["TransactionID","取引ID"]};
+const aliases={account:["在庫口座","Model","Account"],drawing:["Drawing No.","DrawingNo","図番","Drawing"],serial:["Serial No.","SerialNo","Serial"],name:["名称","品目名称","PartsName JP","部品","PartsName"],qty:["棚卸実数","Stock","数量","実地数","実地数ジッチスウ"],shelf:["棚番","Tana"],note:["記事","備考ビコウ","Remarks"],time:["日時","Time"],type:["種別","Type"],amount:["数量","Quantity"],before:["変動前在庫","StockBefore"],after:["変動後在庫","StockAfter"],reason:["理由","Reason"],operator:["担当者","Operator"],id:["TransactionID","取引ID"]};
 const field=(r,k)=>{for(const a of aliases[k])if(Object.hasOwn(r,key(a)))return r[key(a)];return "";};
 const has=(d,k)=>aliases[k].some(a=>d.headers.includes(key(a)));
 function requireCols(d,ks,label){for(const k of ks)if(!has(d,k))throw Error(label+" 缺少欄位 "+aliases[k][0]);}
-function parts(d){return d.rows.map((r,i)=>({row:i+2,account:field(r,"account"),drawing:field(r,"drawing"),serial:field(r,"serial"),name:field(r,"name"),qty:num(field(r,"qty")),shelf:field(r,"shelf"),note:field(r,"note")}));}
+function parts(d){return d.rows.map((r,i)=>({row:i+2,account:field(r,"account"),drawing:field(r,"drawing"),serial:field(r,"serial"),name:field(r,"name"),qty:num(field(r,"qty")),shelf:field(r,"shelf"),note:field(r,"note"),japanBook:num(r[key("現在数")])}));}
 function match(p,list){
  const a=key(p.account),d=norm(p.drawing);
  const aa=a?list.filter(r=>key(r.account)===a):[],dd=d?list.filter(r=>norm(r.drawing)===d):[];
@@ -46,6 +46,7 @@ function reconcile(jp,prev,stock,logs,from,to,complete){
   if(l&&(!p.name||!l.name||nameNorm(p.name)!==nameNorm(l.name)))flags.push("名稱差異");
   else if(l&&p.name!==l.name)flags.push("表記差異");
   if(l&&l.qty===null)flags.push("目前數量無效");
+  if(p.japanBook!==null&&l?.qty!=null&&p.japanBook!==l.qty)flags.push("日本現在数與主系統不一致");
   if(old&&old.qty===null)flags.push("前次數量無效");
   let ins=0,outs=0,expected=old?.qty??null,chain=expected;
   if(l){const sid=key(l.serial),drawing=norm(l.drawing);
@@ -73,7 +74,7 @@ let results=[],meta={};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function render(){
  $("summary").textContent=results.length+" 筆；需優先確認 "+results.filter(r=>r.flags.length).length+" 筆；實物已確認 "+results.filter(r=>r.verified).length+" 筆";
- $("results").innerHTML=results.map((r,i)=>({r,i})).filter(({r})=>$("filter").value==="all"||($("filter").value==="diff"?r.flags.length:!r.verified)).map(({r,i})=>"<tr>"+[r.p.account+" / "+(r.l?.drawing||r.p.drawing),r.p.name+" / "+(r.l?.name??""),r.l?.shelf,r.previous,r.ins,r.outs,r.expected,r.stock,r.delta,r.flags.join("；")||"帳面一致"].map(x=>"<td>"+esc(x??"—")+"</td>").join("")+'<td><input type="number" min="0" step="1" data-i="'+i+'" data-k="actual" value="'+esc(r.actual)+'"></td><td><textarea data-i="'+i+'" data-k="note">'+esc(r.note)+'</textarea></td><td><input type="checkbox" data-i="'+i+'" data-k="verified" '+(r.verified?"checked":"")+"></td></tr>").join("");
+ $("results").innerHTML=results.map((r,i)=>({r,i})).filter(({r})=>$("filter").value==="all"||($("filter").value==="diff"?r.flags.length:!r.verified)).map(({r,i})=>"<tr>"+[r.p.account+" / "+(r.l?.drawing||r.p.drawing),r.p.name+" / "+(r.l?.name??"")+(r.p.japanBook!=null?" [日本現在数: "+r.p.japanBook+"]":""),r.l?.shelf,r.previous,r.ins,r.outs,r.expected,r.stock,r.delta,r.flags.join("；")||"帳面一致"].map(x=>"<td>"+esc(x??"—")+"</td>").join("")+'<td><input type="number" min="0" step="1" data-i="'+i+'" data-k="actual" value="'+esc(r.actual)+'"></td><td><textarea data-i="'+i+'" data-k="note">'+esc(r.note)+'</textarea></td><td><input type="checkbox" data-i="'+i+'" data-k="verified" '+(r.verified?"checked":"")+"></td></tr>").join("");
 }
 function download(name,rows){const csv="\uFEFF"+rows.map(r=>r.map(v=>{let s=String(v??"");if(/^\s*[=+@-]/.test(s)&&!/^-\d+$/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}).join(",")).join("\r\n");file(name,csv,"text/csv;charset=utf-8");}
 function file(name,data,type){const u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);}
