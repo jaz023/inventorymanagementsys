@@ -16,6 +16,12 @@ async function loadWorkbook(f,id){
  const hi=rows.findIndex(r=>{const h=r.map(key);return id==="logs"?["日時","種別","数量","変動前在庫","変動後在庫"].every(k=>h.includes(key(k)))||["Time","Type","Quantity","StockBefore","StockAfter"].every(k=>h.includes(key(k))):aliases.name.some(k=>h.includes(key(k)))&&[...aliases.account,...aliases.drawing].some(k=>h.includes(key(k)));});
  if(hi<0)throw Error("找不到標題列");
  const h=rows[hi].map((v,i)=>String(v||"").trim()||"__blank_"+i);
+ const imr701=["在庫口座","品目名称","現在数","実地数","差"].every(v=>h.some(x=>key(x)===key(v)));
+ if(imr701){
+  const notes=h.map((v,i)=>key(v)===key("備考")?i:-1).filter(i=>i>=0),actual=h.findIndex(v=>key(v)===key("実地数"));
+  if(notes.length!==2||notes[0]>=actual||notes[1]<=actual)throw Error("IMR701 備考欄位位置異常");
+  h[notes[0]]="備考（原文）";
+ }
  const width=h.length,body=[],sourceRows=[];
  for(let i=hi+1;i<rows.length;i++){let r=rows[i].slice(0,width);while(r.length<width)r.push("");if(!r.some(v=>String(v).trim()))continue;body.push(r);sourceRows.push(i+origin.r);}
  const d=fromMatrix([h,...body]);d.sourceRows=sourceRows;
@@ -30,7 +36,7 @@ async function loadWorkbook(f,id){
    if(isDraft&&!$("reviewScope").checked)throw Error("請確認已比對原 PDF 全部頁面並補齊漏列");
   }
  }
- if(id==="jp")original={wb,sn,h,sourceRows,colOffset:origin.c};
+ if(id==="jp")original={wb,sn,h,sourceRows,colOffset:origin.c,imr701};
  return d;
 }
 read=async function(id){
@@ -66,15 +72,15 @@ $("pdf").onchange=()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);const f=$("pdf").fi
 $("xlsxReport").onclick=()=>{try{const X=workbookLib(),wb=X.utils.book_new();for(const [n,rs] of [["All Results",results],["Differences",results.filter(r=>r.flags.length)],["Name Difference",results.filter(r=>r.flags.some(f=>f.includes("名稱")||f.includes("表記")))],["Quantity Difference",results.filter(r=>r.delta!==null&&r.delta!==0)],["Physical Pending",results.filter(r=>!r.verified)]])X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(exportRows(rs)),n);X.writeFile(wb,"stocktaking-report.xlsx");}catch(e){alert(e.message);}};
 $("xlsxFill").onclick=()=>{try{
  if(!original||!results.length||results.some(r=>!r.verified))throw Error("須匯入日本 XLSX 並完成所有實物確認");
- const X=workbookLib(),{wb,sn,h,sourceRows,colOffset}=original;
+ const X=workbookLib(),{wb,sn,h,sourceRows,colOffset,imr701}=original;
  if(results.some(r=>num(r.actual)===null||!r.operator||!r.confirmedAt))throw Error("確認資料不完整");
  if(sourceRows.length!==results.length)throw Error("原表列數不符");
- const qc=h.findIndex(v=>key(v)===key("棚卸実数")),nc=h.findIndex(v=>key(v)===key("記事"));
+ const qc=h.findIndex(v=>key(v)===key(imr701?"実地数":"棚卸実数")),nc=h.findIndex(v=>key(v)===key(imr701?"備考":"記事"));
  if(qc<0)throw Error("原表缺少棚卸実数欄");
  const ws=wb.Sheets[sn];const range=X.utils.decode_range(ws["!ref"]||"A1");for(let i=0;i<results.length;i++){const r=results[i];const addr=X.utils.encode_cell({r:sourceRows[i],c:qc+colOffset});if(ws[addr]?.f)throw Error("實數欄含公式，不覆蓋");if(nc>=0&&ws[X.utils.encode_cell({r:sourceRows[i],c:nc+colOffset})]?.f)throw Error("記事欄含公式，不覆蓋");}
  for(let i=0;i<results.length;i++){const r=results[i],a=X.utils.encode_cell({r:sourceRows[i],c:qc+colOffset});ws[a]={...ws[a],t:"n",v:Number(r.actual)};delete ws[a].w;if(nc>=0){const b=X.utils.encode_cell({r:sourceRows[i],c:nc+colOffset});ws[b]={...ws[b],t:"s",v:r.note||r.p.note||""};delete ws[b].w;}}
  for(const row of sourceRows){range.e.r=Math.max(range.e.r,row);range.e.c=Math.max(range.e.c,qc+colOffset,nc<0?0:nc+colOffset);}
- ws["!ref"]=X.utils.encode_range(range);X.writeFile(wb,"IMR710-confirmed-copy.xlsx",{cellStyles:true});
+ ws["!ref"]=X.utils.encode_range(range);X.writeFile(wb,imr701?"IMR701-confirmed-copy.xlsx":"IMR710-confirmed-copy.xlsx",{cellStyles:true});
  }catch(e){alert(e.message);}};
 $("print").onclick=()=>window.print();
 for(const id of ["jp","prev","stock","logs","from","to","complete","sheet","transcription","reviewScope"]){$(id).addEventListener("change",()=>{invalidate();if(["jp","sheet","transcription","stock"].includes(id))delete live.stock;if(["from","to","logs"].includes(id)){delete live.logs;$("complete").checked=false;} });}
