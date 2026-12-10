@@ -13,7 +13,7 @@ function parseCSV(s){
  let h=rows.shift().map(key);if(new Set(h).size!==h.length)throw Error("重複欄位");
  return {headers:h,rows:rows.map((r,i)=>{if(r.length!==h.length)throw Error("CSV 欄位數錯誤："+(i+2));return Object.fromEntries(h.map((x,j)=>[x,r[j]]));})};
 }
-const aliases={account:["在庫口座","Model","Account"],drawing:["Drawing No.","DrawingNo","図番","Drawing"],serial:["Serial No.","SerialNo","Serial"],name:["名称","品目名称","PartsName JP","部品","PartsName"],qty:["棚卸実数","Stock","数量","実地数","実地数ジッチスウ"],shelf:["棚番","Tana"],note:["記事","備考ビコウ","Remarks"],time:["日時","Time"],type:["種別","Type"],amount:["数量","Quantity"],before:["変動前在庫","StockBefore"],after:["変動後在庫","StockAfter"],reason:["理由","Reason"],operator:["担当者","Operator"],id:["TransactionID","取引ID"]};
+const aliases={account:["在庫口座","Model","Account"],drawing:["Drawing No.","DrawingNo","図番","Drawing"],serial:["Serial No.","SerialNo","Serial"],name:["名称","品目名称","PartsName JP","部品","PartsName"],qty:["棚卸実数","Stock","数量","実地数","実地数ジッチスウ"],shelf:["棚番","Tana"],note:["記事","備考","備考ビコウ","Remarks"],time:["日時","Time"],type:["種別","Type"],amount:["数量","Quantity"],before:["変動前在庫","StockBefore"],after:["変動後在庫","StockAfter"],reason:["理由","Reason"],operator:["担当者","Operator"],id:["TransactionID","取引ID"]};
 const field=(r,k)=>{for(const a of aliases[k])if(Object.hasOwn(r,key(a)))return r[key(a)];return "";};
 const has=(d,k)=>aliases[k].some(a=>d.headers.includes(key(a)));
 function requireCols(d,ks,label){for(const k of ks)if(!has(d,k))throw Error(label+" 缺少欄位 "+aliases[k][0]);}
