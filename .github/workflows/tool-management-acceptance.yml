@@ -19,6 +19,8 @@ jobs:
       - run: node --check tool-qr-ui.js
       - run: node tests/tool-qr-acceptance.cjs
       - run: node tests/model-qr-acceptance.cjs
+      - run: node --check tool-rental-overview.js
+      - run: node tests/tool-rental-overview.cjs
   stocktaking:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
