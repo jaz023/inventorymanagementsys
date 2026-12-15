@@ -1,0 +1,23 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),http=require("node:http"),path=require("node:path");
+const {chromium}=require("playwright"),XLSX=require("xlsx");
+const root=path.resolve(__dirname,"..");
+const files={"/tool-qr.html":"tool-qr.html","/tool-qr-core.js":"tool-qr-core.js","/tool-qr-ui.js":"tool-qr-ui.js"};
+const server=http.createServer((req,res)=>{const f=files[req.url];if(!f){res.writeHead(404);return res.end();}res.setHeader("Content-Type",f.endsWith(".html")?"text/html; charset=utf-8":"text/javascript; charset=utf-8");res.end(fs.readFileSync(path.join(root,f)));});
+(async()=>{let browser;try{
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));browser=await chromium.launch({headless:true});const page=await browser.newPage();const errors=[];page.on("pageerror",e=>errors.push(String(e)));
+ await page.route("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",r=>r.fulfill({path:require.resolve("xlsx/dist/xlsx.full.min.js"),contentType:"application/javascript"}));
+ await page.route("https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js",r=>r.fulfill({path:require.resolve("qrcodejs/qrcode.min.js"),contentType:"application/javascript"}));
+ await page.addInitScript(()=>{window.print=()=>{window.__printCalls=(window.__printCalls||0)+1;};});
+ await page.goto("http://127.0.0.1:"+server.address().port+"/tool-qr.html");
+ await page.locator('[name=ToolID]').fill("TEST01");await page.locator('[name=SID]').fill("TEST01-001");await page.locator('[name=ToolName]').fill("テスト工具");await page.locator("#create button").click();
+ await page.locator("#results input").check();await page.locator("#copies").fill("2");await page.locator("#preview").click();await page.waitForFunction(()=>!document.querySelector("#print").disabled);
+ assert.equal(await page.locator("#labels .label").count(),2);assert.equal(await page.locator("#labels img").first().evaluate(x=>x.naturalWidth>0),true);
+ const dim=await page.locator("#labels .label").first().evaluate(x=>({w:x.getBoundingClientRect().width,h:x.getBoundingClientRect().height}));assert.ok(Math.abs(dim.w-40*96/25.4)<1);assert.ok(Math.abs(dim.h-30*96/25.4)<1);
+ await page.emulateMedia({media:"print"});assert.equal(await page.locator("#create").isVisible(),false);assert.equal(await page.locator("#labels").isVisible(),true);const pdf=await page.pdf({preferCSSPageSize:true});assert.ok(pdf.length>1000);await page.emulateMedia({media:"screen"});
+ await page.locator("#print").click();assert.equal(await page.evaluate(()=>window.__printCalls),1);assert.match(await page.locator("#results").innerText(),/印刷指示 1/);
+ await page.locator("#w").fill("50");assert.equal(await page.locator("#print").isDisabled(),true);
+ await page.locator("#create button").click();assert.match(await page.locator("#notice").innerText(),/作成済/);assert.equal(await page.locator("#results input").count(),1);
+ const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet([{Action:"CREATE",ToolID:"TEST02",SID:"TEST02-001",QRText:"TYPE=TOOL|ToolID=TEST02|SID=TEST02-001|ToolName=TEST"},{Action:"DELETE",ToolID:"TEST02",SID:"TEST02-001",QRText:""},{Action:"CREATE",ToolID:"TEST03",SID:"TEST03-001",QRText:"TYPE=TOOL|ToolID=TEST03|SID=TEST03-001|ToolName=TEST"}]),"LOG");
+ await page.locator("#file").setInputFiles({name:"fixture.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:XLSX.write(book,{type:"buffer",bookType:"xlsx"})});await page.locator("#review").click();await page.waitForFunction(()=>!document.querySelector("#apply").disabled);await page.locator("#apply").click();assert.equal(await page.locator("#results input").count(),2);assert.match(await page.locator("#results").innerText(),/TEST03/);assert.doesNotMatch(await page.locator("#results").innerText(),/TEST02/);
+ await page.reload();assert.equal(await page.locator("#results input").count(),2);assert.deepEqual(errors,[]);console.log("Tool QR browser acceptance PASS");
+ }finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1});
