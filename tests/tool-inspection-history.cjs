@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict"),h=require("../tool-inspection-history.js"),{compare}=require("../tool-box-audit.js"),{schedule}=require("../tool-inspection-schedule.js");
+const tools=[{toolId:"A1",sid:"S1",boxId:"BOX",status:"在庫"}];
+const base={requestId:"R1",boxId:"box",operator:"TEST",date:"2026-12-01",asOf:"2026-12-15",audit:compare("BOX",tools,["A1"]),appearance:"正常",functionCheck:"正常"};
+const first=h.makeRecord(base);assert.equal(first.status,"完了");
+const loan=h.makeRecord({...base,requestId:"R2",date:"2026-12-14",audit:compare("BOX",[{...tools[0],status:"貸出中"}],[])});assert.equal(loan.status,"一部未確認");
+const bad=h.makeRecord({...base,requestId:"R3",date:"2026-12-15",appearance:"異常",note:"破損"});assert.equal(bad.status,"異常");
+let rows=h.append(h.append(h.append([],first),loan),bad);
+assert.equal(h.lastCompleted(rows,"BOX"),"2026-12-01");
+assert.equal(schedule({lastCompleted:h.lastCompleted(rows,"BOX"),asOf:"2026-12-15"}).nextDue,"2026-12-31");
+assert.equal(h.append(rows,first).length,3);assert.throws(()=>h.append(rows,{...first,note:"changed"}));
+assert.throws(()=>h.makeRecord({...base,appearance:"異常"}));assert.throws(()=>h.makeRecord({...base,date:"2026-12-16"}));assert.throws(()=>h.makeRecord({...base,operator:""}));
+assert.equal(h.makeRecord({...base,functionCheck:"未確認"}).status,"一部未確認");assert.equal(h.lastCompleted(rows,"OTHER"),"");console.log("Inspection history acceptance PASS");
