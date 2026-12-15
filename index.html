@@ -312,6 +312,7 @@
 
   <h2>工具管理システム</h2>
 <p><a href="tool-qr.html">QRコード管理（RC1 検証専用）</a></p>
+<section id="toolBoxAudit" class="tool-section"><h3>工具箱棚卸照合（RC1）</h3><p>読取専用。棚卸履歴は保存されません。</p><label>BoxID <input data-box></label><button type="button" data-load>工具一覧取得</button><label>工具QR / ToolID（1行1件）<textarea data-scans rows="6"></textarea></label><button type="button" data-check disabled>照合</button><div data-result role="status">未取得</div></section>
 <section id="toolRentalOverview" class="tool-section"><h3>工具貸出状況</h3><p>取得した貸出履歴のみの集計。工具総数・校正状況は含みません。</p><button type="button">貸出状況を更新</button><div data-result role="status">未取得</div></section>
 
   <!-- 借出返還 -->
@@ -420,5 +421,6 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="script.js?v=20261215-model-qr-rc1"></script>
 <script src="tool-rental-overview.js?v=20261215-rc1"></script>
+<script src="tool-box-audit.js?v=20261215-rc1"></script>
 </body>
 </html>
