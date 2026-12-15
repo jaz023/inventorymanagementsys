@@ -5,7 +5,7 @@ const element=id=>{if(!elements.has(id))elements.set(id,{value:"",textContent:""
 const context=vm.createContext({document:{getElementById:element,addEventListener(){}},location:{search:"?demo=1",protocol:"https:"},URLSearchParams,console:{log(){},error(){}},alert:m=>{throw Error(m)}});
 vm.runInContext(source,context);
 vm.runInContext(`fetchInventoryItem=async()=>null;refreshInConfirmState=()=>{};showMessage=()=>{};togglePartSerialBlock_=()=>{};disableNewItemConfirm=()=>{};refreshHomeStats=async()=>{};renderHomeLogs=async()=>{};`,context);
-context.postCapture=async(p)=>{sent.push(p);return {status:"ok"}};
+context.postCapture=async(url,p)=>{assert.equal(typeof url,"string");assert.equal(p.action,"stockIn");assert.equal(p.type,"入庫(新規)");sent.push(p);return {status:"ok"}};
 vm.runInContext("postForm_=postCapture",context);
 (async()=>{
  element("operatorIn").value="TEST";
