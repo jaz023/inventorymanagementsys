@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict"),c=require("../tool-inspection-schedule.js");
+const s=(lastCompleted,asOf,interval=30)=>c.schedule({lastCompleted,asOf,interval});
+assert.equal(s("2026-12-01","2026-12-15").nextDue,"2026-12-31");
+assert.equal(s("2026-12-01","2026-12-15").status,"期間内");
+assert.equal(s("2026-12-01","2026-12-24").status,"期限間近");
+assert.equal(s("2026-12-01","2026-12-31").status,"本日期限");
+assert.equal(s("2026-12-01","2027-01-01").status,"期限超過");
+assert.equal(s("","2026-12-15").status,"未点検");
+assert.equal(s("2028-02-28","2028-02-28",1).nextDue,"2028-02-29");
+assert.equal(s("2027-02-28","2027-02-28",1).nextDue,"2027-03-01");
+for(const n of [0,-1,1.5,3651,"",null])assert.throws(()=>s("2026-12-01","2026-12-15",n));
+assert.throws(()=>s("2026-12-16","2026-12-15"));assert.throws(()=>s("2026-02-30","2026-12-15"));
+assert.equal(c.today(new Date("2026-12-14T16:00:00Z")),"2026-12-15");
+console.log("Periodic inspection schedule acceptance PASS");
