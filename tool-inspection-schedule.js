@@ -1,0 +1,7 @@
+(function(root){"use strict";
+function parseDate(v){const s=String(v??"").trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(s))throw Error("日付形式不正");const d=new Date(s+"T00:00:00Z");if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==s)throw Error("日付不正");return d;}
+function cycleDays(v=30){if(typeof v!=="number"&&typeof v!=="string"||String(v).trim()==="")throw Error("点検周期不正");const n=Number(v);if(!Number.isInteger(n)||n<1||n>3650)throw Error("点検周期は1〜3650日");return n;}
+function today(now=new Date()){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);const get=k=>p.find(x=>x.type===k).value;return get("year")+"-"+get("month")+"-"+get("day");}
+function schedule({lastCompleted="",interval=30,asOf=today(),warningDays=7}={}){const now=parseDate(asOf),days=cycleDays(interval);if(!Number.isInteger(warningDays)||warningDays<0||warningDays>3650)throw Error("通知日数不正");if(!lastCompleted)return {interval:days,nextDue:null,daysRemaining:null,status:"未点検"};const last=parseDate(lastCompleted);if(last>now)throw Error("点検日が未来です");const next=new Date(+last+days*86400000);if(next.getUTCFullYear()>9999)throw Error("期限範囲外");const remain=Math.round((+next-+now)/86400000);return {interval:days,nextDue:next.toISOString().slice(0,10),daysRemaining:remain,status:remain<0?"期限超過":remain===0?"本日期限":remain<=warningDays?"期限間近":"期間内"};}
+const api={parseDate,cycleDays,today,schedule};if(typeof module!=="undefined"&&module.exports){module.exports=api;return;}root.ToolInspectionSchedule=api;
+})(globalThis);
