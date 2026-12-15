@@ -35,6 +35,7 @@ jobs:
       - run: node tests/tool-box-rental.cjs
       - run: node --check tool-qr-api.js
       - run: node tests/tool-qr-api.cjs
+      - run: node --check tool-qr-api-stage.js
   stocktaking:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -47,3 +48,4 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/stocktaking-acceptance.cjs
       - run: node tests/tool-qr-browser.cjs
+      - run: node tests/tool-qr-api-stage-browser.cjs
