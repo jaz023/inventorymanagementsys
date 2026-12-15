@@ -40,6 +40,8 @@ jobs:
       - run: node tests/tool-management-persistence.cjs
       - run: node tests/tool-management-backup.cjs
       - run: node tests/tool-management-gas-stage.cjs
+      - run: node --check tool-migration-preview.js
+      - run: node tests/tool-migration-preview.cjs
       - run: node tests/tool-gas-native-ui.cjs
       - run: node --check tool-qr-api.js
       - run: node tests/tool-qr-api.cjs
