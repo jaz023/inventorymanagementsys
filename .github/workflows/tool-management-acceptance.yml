@@ -33,6 +33,8 @@ jobs:
       - run: node tests/tool-maintenance.cjs
       - run: node --check tool-box-rental.js
       - run: node tests/tool-box-rental.cjs
+      - run: node --check tool-qr-api.js
+      - run: node tests/tool-qr-api.cjs
   stocktaking:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
