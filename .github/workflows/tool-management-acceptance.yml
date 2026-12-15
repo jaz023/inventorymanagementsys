@@ -23,6 +23,8 @@ jobs:
       - run: node tests/tool-rental-overview.cjs
       - run: node --check tool-box-audit.js
       - run: node tests/tool-box-audit.cjs
+      - run: node --check tool-inspection-schedule.js
+      - run: node tests/tool-inspection-schedule.cjs
   stocktaking:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
