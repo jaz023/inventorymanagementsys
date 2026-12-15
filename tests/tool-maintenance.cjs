@@ -1,0 +1,10 @@
+const assert=require("node:assert/strict"),m=require("../tool-maintenance.js");
+const e=(n,action,extra={})=>({requestId:"R"+n,toolId:"T1",operator:"TEST",note:"test",borrowed:false,action,...extra});
+const report=e(1,"REPORT"),start=e(2,"REPAIR_START"),done=e(3,"REPAIR_DONE"),pass=e(4,"VERIFY_PASS",{appearance:"正常",functionCheck:"正常",calibrationRequired:true,calibrationEligible:true});
+assert.equal(m.replay("T1",[report]).state,"HOLD");assert.equal(m.replay("T1",[report,start]).state,"REPAIR");assert.equal(m.replay("T1",[report,start,done]).state,"VERIFY");assert.equal(m.replay("T1",[report,start,done,pass]).available,true);
+assert.equal(m.replay("T1",[report,start,done,e(4,"VERIFY_FAIL")]).state,"HOLD");
+assert.equal(m.replay("T1",[report,report]).history.length,1);assert.throws(()=>m.replay("T1",[report,{...report,note:"changed"}]));
+assert.throws(()=>m.replay("T1",[start]));assert.throws(()=>m.replay("T1",[{...report,borrowed:true}]));assert.throws(()=>m.replay("T1",[{...report,borrowed:undefined}]));assert.throws(()=>m.replay("T1",[{...report,note:""}]));
+assert.throws(()=>m.replay("T1",[report,start,done,{...pass,calibrationEligible:false}]));assert.throws(()=>m.replay("T1",[report,start,done,{...pass,functionCheck:"未確認"}]));
+assert.equal(m.replay("T1",[report,start,done,{...pass,calibrationRequired:false,calibrationEligible:null}]).available,true);
+assert.equal(m.replay("T1",[e(1,"RETIRE")]).state,"RETIRED");assert.throws(()=>m.replay("T1",[e(1,"RETIRE"),e(2,"REPORT")]));console.log("Tool maintenance acceptance PASS");
