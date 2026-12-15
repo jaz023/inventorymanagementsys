@@ -2,3 +2,13 @@ const assert=require("node:assert/strict");const c=require("../tool-qr-core.js")
 const r={ToolID:"TEST-G1",SID:"TEST-G1-001",BoxID:"TEST-A1",Tana:"A1",ToolName:"六角レンチ"};
 const text=c.encode(r);assert.equal(text,"TYPE=TOOL|ToolID=TEST-G1|SID=TEST-G1-001|BoxID=TEST-A1|Tana=A1|ToolName=六角レンチ");assert.equal(c.parse(text).SID,r.SID);
 const rows=c.add([],text);assert.equal(c.find(rows,"test-g1-001").length,1);assert.throws(()=>c.add(rows,text));assert.throws(()=>c.add(rows,c.encode({...r,ToolName:"different"})));assert.throws(()=>c.encode({...r,SID:""}));assert.throws(()=>c.encode({...r,ToolName:"x|y"}));assert.throws(()=>c.parse("TYPE=BOX|SID=A|ToolID=B"));assert.throws(()=>c.parse(text+"|SID=x"));assert.equal(c.previewLog([{Action:"CREATE",SID:r.SID,QRText:text}],[]).rows.length,1);assert.equal(c.previewLog([{Action:"DELETE",QRText:text}],[]).issues.length,1);assert.equal(c.previewLog([{Action:"CREATE",SID:"wrong",QRText:text}],[]).issues.length,1);console.log("QR core acceptance PASS");
+const r2={...r,ToolID:"TEST-G2",SID:"TEST-G2-001"};
+const q2=c.encode(r2);
+const legacy=[{Action:"CREATE",ToolID:r.ToolID,SID:r.SID,QRText:text},{Action:"DELETE",ToolID:r2.ToolID,SID:r2.SID,QRText:""},{Action:"CREATE",ToolID:r2.ToolID,SID:r2.SID,QRText:q2}];
+let replay=c.replayLog(legacy,[]);assert.equal(replay.issues.length,0);assert.equal(replay.rows.length,2);assert.equal(replay.history.length,3);
+assert.equal(c.replayLog(legacy,replay.rows).issues.length,0);
+assert.equal(c.replayLog([legacy[0],{Action:"DELETE",ToolID:r.ToolID,SID:r.SID,QRText:""}],[]).rows.length,0);
+assert.throws(()=>c.add(rows,c.encode({...r,SID:"OTHER"})));
+assert.throws(()=>c.add(rows,c.encode({...r,ToolID:"OTHER"})));
+assert.equal(c.replayLog([legacy[0],{Action:"CREATE",ToolID:"OTHER",SID:r.SID,QRText:c.encode({...r,ToolID:"OTHER"})}],[]).issues.length,1);
+console.log("QR legacy replay acceptance PASS");
