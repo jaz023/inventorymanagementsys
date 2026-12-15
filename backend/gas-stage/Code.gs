@@ -24,19 +24,21 @@ function imsStageLoad_(sh){
  }return db;
 }
 function imsStageJson_(v){return ContentService.createTextOutput(JSON.stringify(v)).setMimeType(ContentService.MimeType.JSON);}
-function imsStageRoute_(e,write){
+function imsStageExecute_(e,write){
  let lock,held=false;
  try{
   imsStageContext_();lock=LockService.getScriptLock();lock.waitLock(30000);held=true;
   const {actor,sh}=imsStageContext_(),p=e&&e.parameter||{},db=imsStageLoad_(sh);
-  if(!write&&p.action==="ims_stage_snapshot")return imsStageJson_({status:"ok",db});
+  if(!write&&p.action==="ims_stage_snapshot")return {status:"ok",db,actor};
   if(!write||p.action!=="ims_stage_transaction")throw Error("Unsupported action");
   const raw=String(p.request||"");if(!raw||raw.length>20000)throw Error("Request size invalid");
   const req=JSON.parse(raw);req.operator=actor;
   const date=Utilities.formatDate(new Date(),"Asia/Taipei","yyyy-MM-dd"),r=ToolManagement.execute(db,req,date);
   if(!r.replayed){const range=sh.getRange(sh.getLastRow()+1,1,1,5);range.setNumberFormat("@");range.setValues([[String(r.db.revision),req.requestId,actor,date,JSON.stringify(req)]]);SpreadsheetApp.flush();}
-  return imsStageJson_({status:"ok",db:r.db,event:r.event,replayed:r.replayed});
- }catch(e){return imsStageJson_({status:"error",message:String(e.message||e)});}finally{if(held)lock.releaseLock();}
+  return {status:"ok",db:r.db,event:r.event,replayed:r.replayed,actor};
+ }catch(e){return {status:"error",message:String(e.message||e)};}finally{if(held)lock.releaseLock();}
 }
-function doGet(e){return imsStageRoute_(e,false);}
-function doPost(e){return imsStageRoute_(e,true);}
+function imsStageSnapshot(){return imsStageExecute_({parameter:{action:"ims_stage_snapshot"}},false);}
+function imsStageTransaction(request){return imsStageExecute_({parameter:{action:"ims_stage_transaction",request:JSON.stringify(request)}},true);}
+function doGet(e){if(e&&e.parameter&&e.parameter.action)return imsStageJson_(imsStageExecute_(e,false));try{imsStageContext_();return HtmlService.createHtmlOutputFromFile("Index").setTitle("IMS V2 Fixture");}catch(err){return imsStageJson_({status:"error",message:String(err.message||err)});}}
+function doPost(e){return imsStageJson_(imsStageExecute_(e,true));}
