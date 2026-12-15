@@ -27,6 +27,8 @@ jobs:
       - run: node tests/tool-inspection-schedule.cjs
       - run: node --check tool-inspection-history.js
       - run: node tests/tool-inspection-history.cjs
+      - run: node --check tool-calibration.js
+      - run: node tests/tool-calibration.cjs
   stocktaking:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
