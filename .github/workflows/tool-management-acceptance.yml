@@ -35,6 +35,8 @@ jobs:
       - run: node tests/tool-box-rental.cjs
       - run: node --check tool-box-transaction.js
       - run: node tests/tool-box-transaction.cjs
+      - run: node --check tool-management.js
+      - run: node tests/tool-management.cjs
       - run: node --check tool-qr-api.js
       - run: node tests/tool-qr-api.cjs
       - run: node --check tool-qr-api-stage.js
