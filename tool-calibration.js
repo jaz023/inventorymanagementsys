@@ -1,0 +1,5 @@
+(function(root){"use strict";
+function date(v){const s=String(v??"").trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(s))throw Error("日付不正");const d=new Date(s+"T00:00:00Z");if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==s)throw Error("日付不正");return d;}
+function evaluate({required,lastCalibration="",dueDate="",asOf,warningDays=30,result=""}){const now=date(asOf);if(typeof required!=="boolean")throw Error("校正要否未設定");if(!Number.isInteger(warningDays)||warningDays<0||warningDays>3650)throw Error("通知日数不正");if(!required)return {status:"対象外",eligible:null,daysRemaining:null};if(result==="不合格")return {status:"不合格",eligible:false,daysRemaining:null};if(!lastCalibration||!dueDate||result!=="合格")return {status:"要確認",eligible:false,daysRemaining:null};const last=date(lastCalibration),due=date(dueDate);if(last>now||due<last)throw Error("校正日付不整合");const remaining=Math.round((+due-+now)/86400000);return {status:remaining<0?"期限超過":remaining===0?"本日期限":remaining<=warningDays?"期限間近":"有効",eligible:remaining>=0,daysRemaining:remaining};}
+const api={evaluate};if(typeof module!=="undefined"&&module.exports){module.exports=api;return;}root.ToolCalibration=api;
+})(globalThis);
