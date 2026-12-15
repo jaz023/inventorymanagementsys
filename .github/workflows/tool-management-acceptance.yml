@@ -41,6 +41,7 @@ jobs:
       - run: node tests/tool-qr-api.cjs
       - run: node --check tool-qr-api-stage.js
       - run: node --check tool-inspection-stage.js
+      - run: node --check tool-management-stage.js
   stocktaking:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -54,4 +55,5 @@ jobs:
       - run: node tests/stocktaking-acceptance.cjs
       - run: node tests/tool-qr-browser.cjs
       - run: node tests/tool-inspection-stage-browser.cjs
+      - run: node tests/tool-management-stage-browser.cjs
       - run: node tests/tool-qr-api-stage-browser.cjs
