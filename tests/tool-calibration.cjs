@@ -1,0 +1,15 @@
+const assert=require("node:assert/strict"),{evaluate}=require("../tool-calibration.js");
+const base={required:true,lastCalibration:"2026-01-01",dueDate:"2026-12-31",result:"合格",asOf:"2026-12-15"};
+assert.equal(evaluate(base).status,"期限間近");assert.equal(evaluate(base).eligible,true);
+assert.equal(evaluate({...base,asOf:"2026-12-31"}).status,"本日期限");
+assert.equal(evaluate({...base,asOf:"2027-01-01"}).eligible,false);
+assert.equal(evaluate({...base,asOf:"2026-10-01"}).status,"有効");
+assert.equal(evaluate({...base,required:false}).status,"対象外");
+assert.equal(evaluate({...base,result:"不合格"}).eligible,false);
+assert.equal(evaluate({...base,dueDate:""}).status,"要確認");
+assert.equal(evaluate({...base,result:""}).eligible,false);
+assert.throws(()=>evaluate({...base,required:undefined}));
+assert.throws(()=>evaluate({...base,lastCalibration:"2026-12-16"}));
+assert.throws(()=>evaluate({...base,dueDate:"2025-12-31"}));
+assert.throws(()=>evaluate({...base,dueDate:"2026-02-30"}));
+console.log("Calibration acceptance PASS");
