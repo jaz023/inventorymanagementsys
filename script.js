@@ -252,7 +252,7 @@ function normalizeQrFields(qr) {
     nameJP: pickQrValue(qr, ["JP", "NAME", "PartsName JP"]),
     nameEN: pickQrValue(qr, ["EN", "PartsName EN"]),
     seiban: pickQrValue(qr, ["製番", "SEIBAN", "Seiban"]),
-    model: pickQrValue(qr, ["MDL", "MODEL", "Model"]),
+    model: pickQrValue(qr, ["MDL", "MODEL", "Model", "model", "在庫口座", "Account"]),
     drawing: pickQrValue(qr, ["DRW", "DRAWING", "Drawing NO.", "Drawing NO", "DrawingNO"]),
     tana: pickQrValue(qr, ["TANA", "棚", "保管棚", "B"]),
     location: pickQrValue(qr, ["LOCATION", "Location", "使用場所", "PLACE", "UsagePlace"]),
@@ -397,6 +397,7 @@ function resetInScanView_() {
   setValue("editTanaIn", "");
   setValue("editUsagePlaceIn", "");
   setValue("editModelIn", "");
+  setValue("newItemModel", "");
   setValue("stockInPartSerials", "");
 
   togglePartSerialBlock_("stockInPartSerialBlock", "stockInPartSerials", "NO");
@@ -512,6 +513,7 @@ async function onScanInSuccess(decodedText) {
     setValue("newItemCategory", currentIn.category);
     setValue("newItemTana", currentIn.tana);
     setValue("newItemLocation", currentIn.location);
+    setValue("newItemModel", currentIn.model || "");
     setValue("newItemQty", 1);
 
     const newSerialChecked = isSerialManaged_(currentIn.serialManaged);
