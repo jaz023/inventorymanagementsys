@@ -19,4 +19,4 @@ assert.equal(check({action:"RETURN",tools:loan}).ok,false);
 assert.equal(check({action:"RETURN",tools:[loan[0],{...loan[1],status:"在庫"}],groupId:"G1"}).ok,false);
 assert.equal(check({action:"RETURN",tools:loan,groupId:"G1",confirmedIds:["T1"]}).ok,false);
 assert.equal(check({action:"RETURN",tools:loan.map(t=>({...t,maintenanceState:"HOLD",calibrationEligible:false})),groupId:"G1"}).ok,true);
-console.log("Tool box group rental preflight acceptance PASS");
+const m=require("../tool-maintenance.js");const fault=m.replay("T2",[{requestId:"FAULT-1",toolId:"T2",operator:"TEST",note:"fault during loan",borrowed:true,action:"REPORT"}]);assert.equal(fault.state,"HOLD");assert.equal(check({action:"RETURN",tools:[loan[0],{...loan[1],maintenanceState:fault.state}],groupId:"G1"}).ok,true);assert.equal(check({tools:[tools[0],{...tools[1],maintenanceState:fault.state}]}).ok,false);console.log("Tool box group rental preflight acceptance PASS");
