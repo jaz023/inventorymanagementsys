@@ -6,3 +6,17 @@ assert.equal(r.scanned,1);assert.deepEqual(r.missing.map(x=>x.toolId),["A2"]);as
 assert.equal(compare("BOX",tools,["A1","TYPE=TOOL|ToolID=A2|SID=S2|BoxID=OTHER"]).complete,false);
 assert.equal(compare("BOX",[{...tools[0],status:"貸出中"},tools[1]],["A1","A2"]).complete,false);
 assert.equal(compare("BOX",[],[]).complete,false);assert.throws(()=>compare("BOX",[tools[0],tools[0]],[]));assert.throws(()=>compare("BOX",tools,["TYPE=PART|ToolID=A1"]));console.log("Tool box audit acceptance PASS");
+const loaned=[{...tools[0],status:"貸出中"},tools[1]];
+const deferred=compare("BOX",loaned,["A2"]);
+assert.equal(deferred.missing.length,0);
+assert.deepEqual(deferred.unverifiedBorrowed.map(x=>x.toolId),["A1"]);
+assert.equal(deferred.statusConflict.length,0);
+assert.equal(deferred.complete,false);
+const conflict=compare("BOX",loaned,["A1","A2"]);
+assert.deepEqual(conflict.statusConflict.map(x=>x.toolId),["A1"]);
+assert.equal(conflict.unverifiedBorrowed.length,0);
+assert.equal(conflict.complete,false);
+const partial=compare("BOX",loaned,[]);
+assert.deepEqual(partial.missing.map(x=>x.toolId),["A2"]);
+assert.deepEqual(partial.unverifiedBorrowed.map(x=>x.toolId),["A1"]);
+console.log("Outstanding loan classification PASS");
