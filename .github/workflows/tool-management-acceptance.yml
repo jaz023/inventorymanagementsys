@@ -25,6 +25,8 @@ jobs:
       - run: node tests/tool-box-audit.cjs
       - run: node --check tool-inspection-schedule.js
       - run: node tests/tool-inspection-schedule.cjs
+      - run: node --check tool-inspection-history.js
+      - run: node tests/tool-inspection-history.cjs
   stocktaking:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
