@@ -34,6 +34,7 @@ function imsStageExecute_(e,write){
   const raw=String(p.request||"");if(!raw||raw.length>20000)throw Error("Request size invalid");
   const req=JSON.parse(raw);req.operator=actor;
   const date=Utilities.formatDate(new Date(),"Asia/Taipei","yyyy-MM-dd"),r=ToolManagement.execute(db,req,date);
+  if(!r.replayed&&req.action==="CALIBRATION"&&req.data.required===true&&String(req.data.certificateRef).startsWith("CERT:"))imsCertificateResolve_(req.data.certificateRef,req.data.toolId);
   if(!r.replayed){const range=sh.getRange(sh.getLastRow()+1,1,1,5);range.setNumberFormat("@");range.setValues([[String(r.db.revision),req.requestId,actor,date,JSON.stringify(req)]]);SpreadsheetApp.flush();}
   return {status:"ok",db:r.db,event:r.event,replayed:r.replayed,actor};
  }catch(e){return {status:"error",message:String(e.message||e)};}finally{if(held)lock.releaseLock();}
