@@ -38,6 +38,8 @@ jobs:
       - run: node --check tool-management.js
       - run: node tests/tool-management.cjs
       - run: node tests/tool-single-group.cjs
+      - run: node --check tool-stage-scan.js
+      - run: node tests/tool-stage-scan.cjs
       - run: node tests/tool-management-persistence.cjs
       - run: node tests/tool-management-backup.cjs
       - run: node tests/tool-management-gas-stage.cjs
