@@ -45,6 +45,15 @@ jobs:
       - run: node tests/tool-management-gas-stage.cjs
       - run: node --check tool-migration-preview.js
       - run: node tests/tool-migration-preview.cjs
+      - run: node tests/tool-migration-cli.cjs
+      - run: node tests/tool-rc-package.cjs
+      - run: node backend/build-rc-candidate.cjs "${{ runner.temp }}/ims-v2-fixture"
+      - run: node backend/build-rc-candidate.cjs --verify "${{ runner.temp }}/ims-v2-fixture"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IMS-V2-isolated-fixture-candidate
+          path: ${{ runner.temp }}/ims-v2-fixture
+          if-no-files-found: error
       - run: node tests/tool-gas-native-ui.cjs
       - run: node tests/tool-gas-certificate.cjs
       - run: node --check tool-qr-api.js

@@ -1,0 +1,5 @@
+"use strict";
+// Offline reconciliation only. No network, no production write, no automatic migration.
+const fs=require("node:fs"),crypto=require("node:crypto"),{preview}=require("../tool-migration-preview.js");
+function run(input,output){if(!input||!output)throw Error("Usage: node backend/migration-preview-cli.cjs source.json new-report.json");const bytes=fs.readFileSync(input),source=JSON.parse(bytes);const report={schemaVersion:1,sourceSha256:crypto.createHash("sha256").update(bytes).digest("hex"),...preview(source)};fs.writeFileSync(output,JSON.stringify(report,null,2),{flag:"wx",mode:0o600});return report;}
+if(require.main===module){try{const r=run(process.argv[2],process.argv[3]);console.log(JSON.stringify({reconciled:r.reconciled,releaseReady:r.releaseReady,toolCount:r.toolCount,activeRentalCount:r.activeRentalCount,issues:r.issues.length}));if(!r.reconciled)process.exitCode=2;}catch(e){console.error(e.message);process.exitCode=1;}}module.exports={run};
